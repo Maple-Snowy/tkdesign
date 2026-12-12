@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: py${{ matrix.python }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+        python: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Byte-compile
+        run: python -m compileall -q mdtkinter tools
+      - name: Import
+        run: python -c "import mdtkinter as m; print('version', m.__version__); print('exports', len(m.__all__))"
+      - name: Smoke (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          xvfb-run -a python tools/smoke.py
+      - name: Smoke (Windows)
+        if: runner.os == 'Windows'
+        run: python tools/smoke.py
+
+  screenshots:
+    name: screenshots / windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Render with GDI capture
+        run: python tools/winshot.py screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshots
+          path: screenshots/*.png
+          if-no-files-found: error

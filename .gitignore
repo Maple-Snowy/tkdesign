@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.ptc-repl-*
+screenshots/
+
+# reference clones used only while matching the spec
+material-web/
+material-components-android/
