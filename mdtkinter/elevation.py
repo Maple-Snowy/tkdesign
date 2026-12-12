@@ -66,6 +66,17 @@ def _rgb(hexstr):
     return (int(hexstr[1:3], 16), int(hexstr[3:5], 16), int(hexstr[5:7], 16))
 
 
+_INTERP = [None]
+
+
+def _check_interp():
+    root = tk._default_root
+    key = id(root.tk) if root is not None else 0
+    if _INTERP[0] != key:
+        _INTERP[0] = key
+        _cache.clear()
+
+
 def _extent(w, h, r, y, k):
     """Horizontal x-range of the rounded rect offset outward by k, at row y.
 
@@ -93,6 +104,7 @@ def _extent(w, h, r, y, k):
 
 def build(w, h, radius, level, bg_hex):
     """Return (PhotoImage, pad) for a w x h rounded box at the given level."""
+    _check_interp()
     sigma, dy, opacity = LEVELS.get(level, LEVELS[0])
     if sigma <= 0:
         return None, 0

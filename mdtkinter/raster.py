@@ -24,6 +24,24 @@ _LUT_N = 64
 _LUT = {}
 
 
+_INTERP = [None]
+
+
+def _check_interp():
+    """Drop cached images when the Tcl interpreter changes.
+
+    A PhotoImage is owned by the interpreter that created it: reusing one after
+    its root was destroyed raises "image ... doesn't exist". Clearing on change
+    makes the module safe across multiple Tk roots (tests, screenshot runners).
+    """
+    root = tk._default_root
+    key = id(root.tk) if root is not None else 0
+    if _INTERP[0] != key:
+        _INTERP[0] = key
+        _CACHE.clear()
+        _LUT.clear()
+
+
 def _rgb(s):
     return (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16))
 
@@ -108,6 +126,7 @@ def rrect(w, h, r, fill=None, outline=None, ow=1, bg="#FEF7FF"):
     Pixels outside the shape stay transparent; edge pixels are blended toward
     the bg colour, which must be whatever is actually visible underneath.
     """
+    _check_interp()
     w, h = int(round(w)), int(round(h))
     if w <= 0 or h <= 0:
         return None
@@ -169,6 +188,7 @@ def circle(d, fill=None, outline=None, ow=1, bg="#FEF7FF"):
 
 def arc_ring(d, stroke, start, span, color, bg="#FEF7FF", track=None):
     """Progress ring. start is degrees clockwise from 12 o'clock; span is the sweep."""
+    _check_interp()
     d = int(round(d))
     stroke = float(stroke)
     key = ("a", d, stroke, round(start, 1), round(span, 1), color, bg, track)

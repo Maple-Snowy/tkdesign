@@ -19,7 +19,7 @@ from .widgets import (
     MBottomSheet, MDatePicker, MTimePicker, MDivider, MBadge, MTooltip, snackbar,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
     "LIGHT", "DARK", "RADII", "FAM", "SCHEMES", "TYPE", "ELEVATION", "font",
     "round_rect", "hx", "lerp", "tohex",

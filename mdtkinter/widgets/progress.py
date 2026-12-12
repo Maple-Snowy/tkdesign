@@ -1,4 +1,6 @@
 """MProgress - MD3 linear progress (track 4dp surface-container-high, indicator primary)."""
+import tkinter as tk
+
 from .._utils import round_rect
 from ._base import MW
 
@@ -8,19 +10,32 @@ class MProgress(MW):
         self.value = value
         self.ind = indeterminate
         self.off = 0.0
+        self._job = None
         super().__init__(master, theme, width, 4, **kw)
+        self.bind("<Destroy>", self._cancel, add="+")
         if indeterminate:
             self._move()
+
+    def _cancel(self, _e=None):
+        if self._job is not None:
+            try:
+                self.after_cancel(self._job)
+            except Exception:
+                pass
+            self._job = None
 
     def set(self, v):
         self.value = v
         self.redraw()
 
     def _move(self):
-        self.off = (self.off + 0.03) % 1.4
-        self.redraw()
-        if self.ind:
-            self.after(30, self._move)
+        try:
+            self.off = (self.off + 0.03) % 1.4
+            self.redraw()
+            if self.ind:
+                self._job = self.after(30, self._move)
+        except tk.TclError:
+            self._job = None
 
     def _draw(self):
         t = self.theme

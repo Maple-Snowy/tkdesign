@@ -1,4 +1,6 @@
 """MCircularProgress - MD3 circular progress (stroke 4dp, AA ring)."""
+import tkinter as tk
+
 from .._utils import progress_ring
 from ._base import MW
 
@@ -10,15 +12,28 @@ class MCircularProgress(MW):
         self.value = value
         self.ind = indeterminate
         self.ang = 0
+        self._job = None
         super().__init__(master, theme, size, size, **kw)
+        self.bind("<Destroy>", self._cancel, add="+")
         if indeterminate:
             self._spin()
 
+    def _cancel(self, _e=None):
+        if self._job is not None:
+            try:
+                self.after_cancel(self._job)
+            except Exception:
+                pass
+            self._job = None
+
     def _spin(self):
-        self.ang = (self.ang + 8) % 360
-        self.redraw()
-        if self.ind:
-            self.after(30, self._spin)
+        try:
+            self.ang = (self.ang + 8) % 360
+            self.redraw()
+            if self.ind:
+                self._job = self.after(30, self._spin)
+        except tk.TclError:
+            self._job = None
 
     def _draw(self):
         t = self.theme

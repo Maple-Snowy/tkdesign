@@ -11,6 +11,7 @@ import ctypes.wintypes as wt
 import os
 import struct
 import sys
+import time
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -102,19 +103,13 @@ def main():
         root.geometry("+0+0")
         th = demo.build(root, mode)
         root.update_idletasks()
-        root.update()
-        root.after(120, lambda: None)
-        root.update()
-        time_ms = 0
-        while time_ms < 400:
+        for _ in range(12):
             root.update()
-            time_ms += 40
-            root.after(40)
+            time.sleep(0.03)
         hwnd = root.winfo_id()
-        parent = user32.GetParent(hwnd)
-        shot = grab(parent or hwnd)
+        shot = grab(hwnd)
         if shot is None or is_blank(shot[2]):
-            shot = grab(hwnd)
+            shot = grab(user32.GetParent(hwnd))
         if shot is None or is_blank(shot[2]):
             print("capture failed for", mode)
             root.destroy()
