@@ -52,5 +52,8 @@ class MSelect(MW):
                              fill=t.c("on_surface_variant"))
         self.create_text(16, self.H / 2 + 2, anchor="w", text=(self.value or ""),
                          font=font("body-large"), fill=t.c("on_surface"))
-        self.create_text(self.W - 20, self.H / 2 + 2, text="\u25be",
-                         font=font("body-medium"), fill=t.c("on_surface_variant"))
+        # drawn rather than a glyph: symbol fonts differ per platform
+        cx = self.W - 22
+        cy = self.H / 2 + 1
+        self.create_polygon(cx - 5, cy - 3, cx + 5, cy - 3, cx, cy + 3,
+                            fill=t.c("on_surface_variant"), outline="")

@@ -1,5 +1,5 @@
 """MSearchBar - MD3 search bar (56dp, radius 28, surface_container_high)."""
-from .._utils import round_rect
+from .._utils import round_rect, oval
 from ..ripple import ripple
 from ..tokens import FAM, font
 from ._base import MW
@@ -23,6 +23,8 @@ class MSearchBar(MW):
     def _draw(self):
         t = self.theme
         round_rect(self, 0, 0, self.W, 56, 28, fill=t.c("surface_container_high"))
-        self.create_text(28, 28, text="\u2315", font=(FAM, -20), fill=t.c("on_surface_variant"))
+        # drawn magnifier: a glyph would fall back to a different symbol font
+        oval(self, 19, 19, 33, 33, outline=t.c("on_surface_variant"), width=2)
+        self.create_line(32, 32, 37, 37, fill=t.c("on_surface_variant"), width=2)
         self.create_text(56, 28, anchor="w", text=self.placeholder,
                          font=font("body-large"), fill=t.c("on_surface_variant"))
