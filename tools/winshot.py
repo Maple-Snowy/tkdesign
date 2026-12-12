@@ -1,8 +1,11 @@
 """Capture the demo on Windows with no third-party libraries.
 
-Uses ctypes + GDI (PrintWindow) to read the window pixels and a small zlib-based
-PNG encoder to write them out. PrintWindow renders the window itself, so the
-capture works even when the window is taller than the desktop resolution.
+The demo is far taller than a CI desktop (about 4266px vs 768px), and Windows
+clamps a window to the screen, so the canvas is captured in screen-sized chunks
+by scrolling it, then the chunks are stitched into one PNG.
+
+Pixels come from GDI (BitBlt of the client area); the PNG is written with zlib
+and struct, so nothing outside the standard library is needed.
 
     python tools/winshot.py screenshots
 """
@@ -18,10 +21,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
+SRCCOPY = 0x00CC0020
+CHUNK = 600
 
 
 def _png(path, w, h, rgb):
-    """Minimal RGB888 PNG writer (no PIL)."""
+    """Minimal RGB888 PNG writer (no Pillow)."""
     raw = b"".join(b"\x00" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
 
     def chunk(tag, data):
@@ -35,64 +40,89 @@ def _png(path, w, h, rgb):
         f.write(chunk(b"IEND", b""))
 
 
-def grab(hwnd):
-    """Return (w, h, rgb_bytes) for the window handle, or None."""
+class BMIH(ctypes.Structure):
+    _fields_ = [("biSize", wt.DWORD), ("biWidth", wt.LONG),
+                ("biHeight", wt.LONG), ("biPlanes", wt.WORD),
+                ("biBitCount", wt.WORD), ("biCompression", wt.DWORD),
+                ("biSizeImage", wt.DWORD), ("biXPelsPerMeter", wt.LONG),
+                ("biYPelsPerMeter", wt.LONG), ("biClrUsed", wt.DWORD),
+                ("biClrImportant", wt.DWORD)]
+
+
+def client_grab(hwnd):
+    """Return (w, h, rgb_bytes) for the window client area, or None."""
     rect = wt.RECT()
-    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+    if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
         return None
-    w = rect.right - rect.left
-    h = rect.bottom - rect.top
+    w, h = rect.right - rect.left, rect.bottom - rect.top
     if w <= 0 or h <= 0:
         return None
+    pt = wt.POINT(0, 0)
+    user32.ClientToScreen(hwnd, ctypes.byref(pt))
 
-    hdc = user32.GetWindowDC(hwnd)
-    mem = gdi32.CreateCompatibleDC(hdc)
-    bmp = gdi32.CreateCompatibleBitmap(hdc, w, h)
+    screen = user32.GetDC(0)
+    mem = gdi32.CreateCompatibleDC(screen)
+    bmp = gdi32.CreateCompatibleBitmap(screen, w, h)
     gdi32.SelectObject(mem, bmp)
-
-    # PW_RENDERFULLCONTENT renders DWM-composited content too
-    ok = user32.PrintWindow(hwnd, mem, 2)
+    ok = gdi32.BitBlt(mem, 0, 0, w, h, screen, pt.x, pt.y, SRCCOPY)
     if not ok:
-        gdi32.BitBlt(mem, 0, 0, w, h, hdc, 0, 0, 0x00CC0020)
-
-    class BMIH(ctypes.Structure):
-        _fields_ = [("biSize", wt.DWORD), ("biWidth", wt.LONG),
-                    ("biHeight", wt.LONG), ("biPlanes", wt.WORD),
-                    ("biBitCount", wt.WORD), ("biCompression", wt.DWORD),
-                    ("biSizeImage", wt.DWORD), ("biXPelsPerMeter", wt.LONG),
-                    ("biYPelsPerMeter", wt.LONG), ("biClrUsed", wt.DWORD),
-                    ("biClrImportant", wt.DWORD)]
+        gdi32.DeleteObject(bmp)
+        gdi32.DeleteDC(mem)
+        user32.ReleaseDC(0, screen)
+        return None
 
     bi = BMIH()
     bi.biSize = ctypes.sizeof(BMIH)
     bi.biWidth = w
-    bi.biHeight = -h          # top-down
+    bi.biHeight = -h
     bi.biPlanes = 1
     bi.biBitCount = 32
-    bi.biCompression = 0      # BI_RGB
+    bi.biCompression = 0
     buf = ctypes.create_string_buffer(w * h * 4)
     gdi32.GetDIBits(mem, bmp, 0, h, buf, ctypes.byref(bi), 0)
 
     gdi32.DeleteObject(bmp)
     gdi32.DeleteDC(mem)
-    user32.ReleaseDC(hwnd, hdc)
+    user32.ReleaseDC(0, screen)
 
     src = buf.raw
     rgb = bytearray(w * h * 3)
     for i in range(w * h):
-        b, g, r = src[i * 4], src[i * 4 + 1], src[i * 4 + 2]
-        rgb[i * 3] = r
-        rgb[i * 3 + 1] = g
-        rgb[i * 3 + 2] = b
+        j = i * 4
+        k = i * 3
+        rgb[k] = src[j + 2]
+        rgb[k + 1] = src[j + 1]
+        rgb[k + 2] = src[j]
     return w, h, bytes(rgb)
 
 
-def is_blank(rgb):
-    return len(set(rgb[::997])) <= 2
+def capture(root, canvas, width, height, path):
+    root.geometry("%dx%d+0+0" % (width, CHUNK))
+    canvas.configure(height=CHUNK, scrollregion=(0, 0, width, height))
+    root.update_idletasks()
+    root.update()
+    hwnd = root.winfo_id()
+    big = bytearray(width * height * 3)
+    y = 0
+    while y < height:
+        canvas.yview_moveto(float(y) / height)
+        for _ in range(3):
+            root.update()
+            time.sleep(0.03)
+        shot = client_grab(hwnd)
+        if shot is None:
+            return False
+        w, h, rgb = shot
+        rows = min(h, height - y, CHUNK)
+        big[y * width * 3:(y + rows) * width * 3] = rgb[:rows * width * 3]
+        y += rows
+    _png(path, width, height, bytes(big))
+    return True
 
 
 def main():
     import tkinter as tk
+
     import mdtkinter.demo as demo
 
     out = sys.argv[1] if len(sys.argv) > 1 else "screenshots"
@@ -100,24 +130,13 @@ def main():
     for mode in ("light", "dark", "black"):
         root = tk.Tk()
         root.title("mdtkinter - " + mode)
-        root.geometry("+0+0")
         th = demo.build(root, mode)
-        root.update_idletasks()
-        for _ in range(12):
-            root.update()
-            time.sleep(0.03)
-        hwnd = root.winfo_id()
-        shot = grab(hwnd)
-        if shot is None or is_blank(shot[2]):
-            shot = grab(user32.GetParent(hwnd))
-        if shot is None or is_blank(shot[2]):
-            print("capture failed for", mode)
-            root.destroy()
-            continue
-        w, h, rgb = shot
+        canvas = th.container
+        width = int(canvas.cget("width"))
+        height = int(canvas.cget("height"))
         path = os.path.join(out, "demo_%s.png" % mode)
-        _png(path, w, h, rgb)
-        print("saved %s (%dx%d)" % (path, w, h))
+        ok = capture(root, canvas, width, height, path)
+        print(("saved %s (%dx%d)" % (path, width, height)) if ok else "capture failed: " + mode)
         root.destroy()
 
 
