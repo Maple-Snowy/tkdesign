@@ -97,18 +97,33 @@ def client_grab(hwnd):
 
 
 def capture(root, canvas, width, height, path):
+    """Stitch the tall canvas out of screen-sized bands.
+
+    Child widgets are placed with place(), so they do not follow yview; each
+    band therefore shifts the placed children and the canvas items directly.
+    """
     root.geometry("%dx%d+0+0" % (width, CHUNK))
-    canvas.configure(height=CHUNK, scrollregion=(0, 0, width, height))
+    canvas.configure(height=CHUNK)
     root.update_idletasks()
     root.update()
+    kids = []
+    for w in canvas.place_slaves():
+        info = w.place_info()
+        kids.append((w, int(float(info.get("y", 0)))))
     hwnd = root.winfo_id()
     big = bytearray(width * height * 3)
+    prev = 0
     y = 0
     while y < height:
-        canvas.yview_moveto(float(y) / height)
-        for _ in range(3):
-            root.update()
-            time.sleep(0.03)
+        if y != prev:
+            canvas.move("all", 0, prev - y)
+            for w, oy in kids:
+                w.place_configure(y=oy - y)
+            prev = y
+            for _ in range(2):
+                root.update()
+                time.sleep(0.02)
+        root.update()
         shot = client_grab(hwnd)
         if shot is None:
             return False
