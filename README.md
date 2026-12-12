@@ -1,15 +1,61 @@
 # mdtkinter
 
-Zero-dependency Material Design 3 theme + hand-drawn widgets for **tkinter**.
+[![ci](https://github.com/NYSkyfox/mdtkinter/actions/workflows/ci.yml/badge.svg)](https://github.com/NYSkyfox/mdtkinter/actions/workflows/ci.yml)
+![python](https://img.shields.io/badge/python-3.8%2B-3776ab)
+![deps](https://img.shields.io/badge/dependencies-none-success)
+![license](https://img.shields.io/badge/license-MIT-blue)
 
-- **No third-party deps** - only the Python standard library (tkinter).
-- **Hand-drawn** - rounded corners via canvas arcs (vector, recolorable, scalable); no bitmaps.
-- **Typed + shaped** - 15 type roles, 6 shape steps, 34 colour roles.
-- **Three schemes** - light `#FEF7FF` (never pure white), dark `#141218` (never pure black), and true-black `#000000` for OLED.
-- **Animated** - MD3 motion: cubic-bezier easing, tween engine, ripple feedback.
-- **Real elevation** - soft shadows baked per-pixel (no Pillow), plus the full surface-tier hierarchy.
-- **Type scale** - all 15 MD3 type roles, no hardcoded font sizes.
+Zero-dependency Material Design 3 theme and hand-drawn widgets for **tkinter**.
 
+Drop it on an existing Tk app and it looks like Material 3: real MD3 tokens,
+SDF anti-aliased shapes, baked soft shadows, MD3 motion curves and ripple, in
+light / dark / true-black. Pure Python standard library - no Pillow, no
+CustomTkinter, nothing to install.
+
+
+- **31 components** - one file each, no shared mega-module.
+- **No third-party deps** - standard library only, at build time and run time.
+- **Anti-aliased** - shapes are baked from a signed distance field, because the
+  Tk canvas has no AA on X11; edges stay smooth from 6dp to 500dp.
+- **Real shadows** - elevation 0-5 from an `erf()` distance field, premultiplied
+  per pixel, no square corners, no Pillow.
+- **Full token system** - 34 colour roles, 15 type roles, 6 shape steps, 5 durations.
+- **Three schemes** - light `#FEF7FF` (never pure white), dark `#141218` (never
+  pure black) and true black `#000000` for OLED panels.
+- **Motion** - real cubic-bezier solving, a tween engine, and ripple feedback.
+
+## Requirements
+
+| | |
+|---|---|
+| Python | 3.8 - 3.13 (CI-tested on Linux and Windows) |
+| Tk | 8.6+ (`tkinter`, bundled with CPython) |
+| Third-party packages | none, at any point |
+
+## Screenshots
+
+Rendered on a Windows runner by CI (`tools/winshot.py`, GDI capture, no Pillow):
+
+| light | dark | true black |
+|---|---|---|
+| ![light](poc/windows/demo_light.png) | ![dark](poc/windows/demo_dark.png) | ![black](poc/windows/demo_black.png) |
+
+## Performance
+
+Measured with `python tools/bench.py` on a 2020-class CPU:
+
+| Operation | Cost |
+|---|---|
+| rounded shape, 18x18 | 0.08 ms |
+| rounded shape, 52x32 | 0.12 ms |
+| rounded shape, 540x76 | 2.35 ms |
+| same shape again (cache hit) | 0.00 ms |
+| shadow, level 3 (240x140) | 7.9 ms |
+| full 40-widget demo, first paint | 0.54 s |
+
+Shapes and shadows are baked once and cached per (size, radius, colour, level),
+so animation frames only re-create canvas items, never pixels. The demo figure
+is a worst case: 40 widgets, every one unique.
 ## Layout
 
 ```
@@ -59,6 +105,13 @@ mdtkinter/
     |-- timepicker.py   # MTimePicker      clock face + AM/PM
     |-- divider.py      # MDivider         1dp outline-variant
     `-- badge.py        # MBadge           dot 6 / count 16
+
+tools/                 # not part of the package
+|-- winshot.py         # Windows GDI screenshot writer (stdlib only)
+|-- smoke.py           # builds every component in every scheme
+`-- bench.py           # shape / shadow / demo timings
+
+.github/workflows/ci.yml   # 3.8-3.13 x Linux/Windows + screenshot job
 ```
 
 ## Schemes

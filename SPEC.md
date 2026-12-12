@@ -16,6 +16,7 @@ material-components-android token baselines). "Spec" values are dp unless noted.
 | State layers | hover 8%, focus 10%, press 10%, drag 16% | hover/press/focus implemented | ✅ |
 | Motion | 5 durations + 4 easing curves | `motion.py`, real cubic-bezier solve | ✅ |
 | Anti-aliasing | smooth shape edges | `raster.py`: SDF coverage baked to PhotoImage | ✅ |
+| Shape transparency | shapes must not erase what is behind them | uncovered pixels stay transparent, so a fill never punches a hole in its own shadow | ✅ |
 | Ripple | expanding fade | `ripple.py`, stipple fade | ⚠️ no true alpha, approximated |
 | Focus indicator | 2dp primary ring | Button/Switch/Check/Radio | ✅ |
 
