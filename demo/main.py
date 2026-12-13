@@ -1,33 +1,29 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""tkdesign studio - Material Design 3 for tkinter.
+"""tkdesign studio - Material Design 3 + Fluent (WinUI 3) for tkinter.
 
-A standard, self-contained, multi-page interactive demo application.
+A standard, self-contained, multi-page interactive demo application with a
+manual engine switch (MD / FD) in the top bar:
 
-    python demo/main.py [--mode light|dark|black] [--scale 1.0|2.0]
+    python demo/main.py [--engine md|fd] [--mode light|dark|black] [--scale 1.0|2.0]
 
-    (or: cd demo && python main.py)
+Layout: top app bar (with the MD/FD engine switch), left page navigation,
+10 content pages. The demo owns no control code: every widget comes from
+the tkmd / tkfd packages through demo/kit.py, a thin factory adapter.
+Components missing in the active engine render a placeholder card.
 
-Layout: top app bar, left page navigation, 10 content pages covering every
-tkmd control, with live interaction (state toggles, tab switching,
-snackbar / dialog / menu feedback, theme switching).
-
-No third-party dependencies - Python standard library + the `tkmd`
-package from the project root only. This demo directory contains no
-control code of its own.
+No third-party dependencies - Python standard library + the tkmd / tkfd
+packages from the project root only.
 """
 import argparse
 import os
 import sys
 import tkinter as tk
 
-# The demo app owns no controls: the tkmd theme package is imported from the
-# project root (the parent folder of this demo/ directory).
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(here))
+sys.path.insert(0, here)
 
-import tkmd as m
-from tkmd import tokens
-from tkmd.tokens import font
+from kit import make_engine, map_scheme          # noqa: E402
 
 NAV_W = 232
 TOP_H = 64
@@ -50,46 +46,109 @@ PAGES = [
 
 
 class App(object):
-    def __init__(self, root, mode="light"):
+    def __init__(self, root, engine="md", mode="light"):
         self.root = root
-        self.theme = m.Theme(root, mode)
+        self._current = "buttons"
+        self._nav_hover = None
+        self._dialog = None
         self._static = []
         self._nav_rows = []
-        self._nav_hover = None
-        self._current = None
-        self._dialog = None
+        self._chrome = []
+        self.pages = {}
 
-        s = tokens.SCALE
-        root.title("tkdesign studio - Material Design 3 for tkinter")
-        root.configure(bg=self.theme.c("background"))
+        self.container_w, self.container_h = PAGE_W, PAGE_H
+        s = self._scale()
+        root.configure(bg="#ffffff")
         root.geometry("%dx%d" % (int(WIN_W * s), int(WIN_H * s)))
         root.minsize(int(WIN_W * s * 0.8), int(WIN_H * s * 0.8))
 
+        self.container = tk.Frame(root, bg="#ffffff")
+        self.container.place(x=NAV_W, y=TOP_H, width=PAGE_W, height=PAGE_H)
+        self._install(engine, mode)
+
+    @staticmethod
+    def _scale():
+        try:
+            from tkmd import tokens as t0
+            return t0.SCALE
+        except Exception:
+            return 1.0
+
+    # ------------------------------------------------------- engine install
+    def _install(self, engine, mode):
+        """Create the engine kit and build the chrome + all pages."""
+        mode = map_scheme(engine, mode)
+        self.kit_name = engine
+        self.kit = make_engine(engine, self.root, mode)
+        self.kit.on_static = self._reg
+        self.root.title("tkdesign studio - " + self.kit.label + " for tkinter")
         self._build_topbar()
         self._build_nav()
-        self.container = tk.Frame(root, bg=self.theme.c("background"))
-        self.container.place(x=NAV_W, y=TOP_H, width=PAGE_W, height=PAGE_H)
-        self.pages = {}
+        self.container.configure(bg=self.kit.bg())
         for key, glyph, title in PAGES:
             self.pages[key] = self._make_page(key, glyph, title)
-        self.show_page("buttons")
+        self.show_page(self._current)
 
-    # ------------------------------------------------------------ framework
-    def _reg(self, canvas, item, role):
-        self._static.append((canvas, item, role))
+    def _switch_engine(self, name):
+        if name == self.kit_name:
+            return
+        self._close_dialog()
+        mode = map_scheme(name, self.kit.scheme())
+        for w in self._chrome:
+            try:
+                w.destroy()
+            except tk.TclError:
+                pass
+        self._chrome = []
+        for p in self.pages.values():
+            try:
+                p.destroy()
+            except tk.TclError:
+                pass
+        self.pages = {}
+        self._static = []
+        self._install(name, mode)
+
+    def _set_scheme(self, scheme):
+        scheme = map_scheme(self.kit_name, scheme)
+        if scheme == self.kit.scheme():
+            return
+        self.kit.set_scheme(scheme)
+        bg = self.kit.bg()
+        for p in self.pages.values():
+            p.configure(bg=bg)
+        self.nav.configure(bg=bg)
+        self.topbar.configure(bg=bg)
+        self.container.configure(bg=bg)
+        self._refresh_static()
+        self._draw_nav()
+        self._rebuild_topbar()
+
+    def _rebuild_topbar(self):
+        old = getattr(self, "topbar", None)
+        if old is not None:
+            try:
+                if old in self._chrome:
+                    self._chrome.remove(old)
+                old.destroy()
+            except tk.TclError:
+                pass
+        self._build_topbar()
+    def _reg(self, canvas, item, kind, value):
+        self._static.append((canvas, item, kind, value))
         return item
 
     def _refresh_static(self):
-        t = self.theme
-        for canvas, item, role in self._static:
+        k = self.kit
+        for canvas, item, kind, value in self._static:
+            color = k.c(value) if kind == "alias" else k.crole(value)
             try:
-                canvas.itemconfigure(item, fill=t.c(role))
+                canvas.itemconfigure(item, fill=color)
             except tk.TclError:
                 pass
 
-    def snack(self, msg, action="Undo"):
-        m.snackbar(self.theme, msg, action=action,
-                   on_action=lambda: m.snackbar(self.theme, "Action: " + action))
+    def snack(self, msg, action=None):
+        self.kit.snack(self, msg, action)
 
     def show_page(self, key):
         self._current = key
@@ -100,28 +159,75 @@ class App(object):
                 p.pack_forget()
         self._draw_nav()
 
+    def _title(self, c, title, sub=None):
+        k = self.kit
+        self._reg(c, c.create_text(28, 40, anchor="w", text=title,
+                                   font=k.font("title-medium"), fill=k.c("title")),
+                  "alias", "title")
+        if sub:
+            self._reg(c, c.create_text(28, 66, anchor="w", text=sub,
+                                       font=k.font("body-small"),
+                                       fill=k.c("variant")),
+                      "alias", "variant")
+
+    def _section(self, c, x, y, text):
+        k = self.kit
+        self._reg(c, c.create_text(x, y, anchor="w", text=text,
+                                   font=k.font("label-large"), fill=k.c("section")),
+                  "alias", "section")
+
+    def _label(self, c, x, y, text, alias="title"):
+        k = self.kit
+        self._reg(c, c.create_text(x, y, anchor="w", text=text,
+                                   font=k.font("body-medium"), fill=k.c(alias)),
+                  "alias", alias)
+
+    def _make_page(self, key, glyph, title):
+        c = tk.Canvas(self.container, width=PAGE_W, height=PAGE_H,
+                      bg=self.kit.bg(), highlightthickness=0)
+        self._title(c, title, sub="engine: %s" % self.kit.name.upper())
+        getattr(self, "_page_" + key)(c)
+        return c
+
     # ------------------------------------------------------------- top bar
     def _build_topbar(self):
-        t = self.theme
-        c = tk.Canvas(self.root, width=WIN_W, height=TOP_H,
-                      bg=t.c("background"), highlightthickness=0)
+        k = self.kit
+        c = tk.Canvas(self.root, width=WIN_W, height=TOP_H, bg=k.bg(),
+                      highlightthickness=0)
         c.place(x=0, y=0)
-        bar = m.MTopAppBar(c, t, "tkdesign studio", width=WIN_W,
-                           leading="\u2630", trailing=("\u2699",))
-        bar.place(x=0, y=0)
+        self.topbar = c
+        self._chrome.append(c)
+        self._reg(c, c.create_text(20, 32, anchor="w", text="tkdesign studio",
+                                   font=k.font("title-medium"), fill=k.c("title")),
+                  "alias", "title")
+        bs = k.button(c, 0, 0, "Scheme: %s" % k.scheme(), style="outlined",
+                      on_click=lambda: self._cycle_scheme())
+        bf = k.button(c, 0, 0, "FD", style="filled" if k.name == "fd" else "text",
+                      on_click=lambda: self._switch_engine("fd"))
+        bm = k.button(c, 0, 0, "MD", style="filled" if k.name == "md" else "text",
+                      on_click=lambda: self._switch_engine("md"))
+        bs.place(x=WIN_W - 24 - bs.W, y=16)
+        bf.place(x=WIN_W - 24 - bs.W - 12 - bf.W, y=16)
+        bm.place(x=WIN_W - 24 - bs.W - 12 - bf.W - 12 - bm.W, y=16)
+
+    def _cycle_scheme(self):
+        schemes = self.kit.schemes
+        i = schemes.index(self.kit.scheme())
+        self._set_scheme(schemes[(i + 1) % len(schemes)])
 
     # --------------------------------------------------------------- sidebar
     def _build_nav(self):
-        t = self.theme
-        self.nav = tk.Canvas(self.root, width=NAV_W, height=PAGE_H,
-                             bg=t.c("background"), highlightthickness=0)
+        k = self.kit
+        self.nav = tk.Canvas(self.root, width=NAV_W, height=PAGE_H, bg=k.bg(),
+                             highlightthickness=0)
         self.nav.place(x=0, y=TOP_H)
+        self._chrome.append(self.nav)
         self.nav.bind("<Motion>", self._nav_motion)
         self.nav.bind("<Leave>", self._nav_leave)
         self.nav.bind("<Button-1>", self._nav_click)
 
     def _nav_geom(self, i):
-        return 20 + i * 52
+        return 40 + i * 52
 
     def _nav_motion(self, e):
         for i, (key, _pid, _lid, _gid) in enumerate(self._nav_rows):
@@ -147,374 +253,264 @@ class App(object):
                 return
 
     def _draw_nav(self):
-        t = self.theme
+        k = self.kit
         self.nav.delete("all")
         self._static = [x for x in self._static if x[0] is not self.nav]
         self._nav_rows = []
-        self._reg(self.nav, self.nav.create_text(
-            20, 24, anchor="w", text="PAGES", font=font(t, "label-small"),
-            fill=t.c("on_surface_variant")), "on_surface_variant")
+        self._reg(self.nav, self.nav.create_text(20, 18, anchor="w", text="PAGES",
+                                       font=k.font("label-small"), fill=k.c("variant")),
+                  "alias", "variant")
         for i, (key, glyph, title) in enumerate(PAGES):
             y = self._nav_geom(i)
             active = key == self._current
             hover = (i == self._nav_hover) and not active
             if active:
-                fill = t.c("secondary_container")
+                fill = k.c("container")
             elif hover:
-                fill = m.elevation.mix(t.c("background"), t.c("on_surface"), 0.08)
+                fill = k.hover_fill()
             else:
                 fill = ""
-            pid = self.nav.create_rectangle(12, y, NAV_W - 12, y + 40,
-                                            outline="", fill=fill)
-            gid = self.nav.create_text(
-                30, y + 20, anchor="w", text=glyph, font=font(t, "body-medium"),
-                fill=t.c("primary" if active else "on_surface_variant"))
-            lid = self.nav.create_text(
-                58, y + 20, anchor="w", text=title, font=font(t, "body-medium"),
-                fill=t.c("on_secondary_container" if active else "on_surface"))
+            pid = self.nav.create_rectangle(12, y, NAV_W - 12, y + 40, outline="", fill=fill)
+            gid = self.nav.create_text(30, y + 20, anchor="w", text=glyph,
+                                       font=k.font("body-medium"),
+                                       fill=k.c("accent" if active else "variant"))
+            lid = self.nav.create_text(58, y + 20, anchor="w", text=title,
+                                       font=k.font("body-medium"),
+                                       fill=k.c("title"))
+            self._reg(self.nav, gid, "alias", "accent" if active else "variant")
+            self._reg(self.nav, lid, "alias", "title")
             self._nav_rows.append((key, pid, lid, gid))
-        ver = self.nav.create_text(20, PAGE_H - 24, anchor="w",
-                                   text="tkmd " + m.__version__,
-                                   font=font(t, "label-small"),
-                                   fill=t.c("on_surface_variant"))
-        self._static.append((self.nav, ver, "on_surface_variant"))
+        self._reg(self.nav, self.nav.create_text(20, PAGE_H - 24, anchor="w",
+                                       text=k.version(),
+                                       font=k.font("label-small"), fill=k.c("variant")),
+                  "alias", "variant")
 
-    # ---------------------------------------------------------------- pages
-    def _make_page(self, key, glyph, title):
-        t = self.theme
-        c = tk.Canvas(self.container, width=PAGE_W, height=PAGE_H,
-                      bg=t.c("background"), highlightthickness=0)
-        self._title(c, title)
-        getattr(self, "_page_" + key)(c)
-        return c
-
-    def _title(self, c, title, sub=None):
-        t = self.theme
-        self._reg(c, c.create_text(28, 40, anchor="w", text=title,
-                                   font=font(t, "title-medium"),
-                                   fill=t.c("on_surface")), "on_surface")
-        if sub:
-            self._reg(c, c.create_text(28, 66, anchor="w", text=sub,
-                                       font=font(t, "body-small"),
-                                       fill=t.c("on_surface_variant")),
-                      "on_surface_variant")
-
-    def _section(self, c, x, y, text):
-        t = self.theme
-        self._reg(c, c.create_text(x, y, anchor="w", text=text,
-                                   font=font(t, "label-large"),
-                                   fill=t.c("primary")), "primary")
-
-    def _label(self, c, x, y, text, role="on_surface"):
-        t = self.theme
-        self._reg(c, c.create_text(x, y, anchor="w", text=text,
-                                   font=font(t, "body-medium"),
-                                   fill=t.c(role)), role)
-
-    # -------------------------------------------------------------- buttons
-    def _page_buttons(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Buttons (medium 56dp - hover lifts)")
-        for i, v in enumerate(["filled", "tonal", "outlined", "text"]):
-            m.MButton(c, t, v.capitalize(), variant=v,
-                      on_click=lambda v=v: self.snack(v + " button clicked")
-                      ).place(x=28 + i * 152, y=116)
-        m.MButton(c, t, "Disabled", variant="filled",
-                  disabled=True).place(x=28, y=190)
-        m.MButton(c, t, "Open dialog", variant="elevated",
-                  on_click=lambda: self._show_dialog(c)
-                  ).place(x=152, y=190)
-
-        self._section(c, 28, 286, "Icon buttons (40dp)")
-        for i, (g, v) in enumerate([("\u2665", "standard"), ("\u2605", "filled"),
-                                    ("\u270e", "tonal"), ("\u2691", "outlined")]):
-            m.MIconButton(c, t, g, variant=v,
-                          on_click=lambda: self.snack("icon button")).place(
-                x=28 + i * 52, y=302)
-        m.MBadge(c, t, 8).place(x=252, y=316)
-
-        self._section(c, 28, 402, "Segmented (pill, animated selection)")
-        m.MSegmentedButton(c, t, ["Day", "Week", "Month"], width=420, selected=1,
-                           on_select=lambda i: self.snack("segment " +
-                                                          ["Day", "Week", "Month"][i])
-                           ).place(x=28, y=418)
-
-        self._section(c, 28, 512, "FAB (elevation 3)")
-        m.MFab(c, t, "+", on_click=lambda: self.snack("FAB tapped")).place(
-            x=28, y=530)
-        m.MExtendedFab(c, t, "Compose", "\u270e",
-                       on_click=lambda: self.snack("extended FAB")).place(
-            x=128, y=530)
-
-    # --------------------------------------------------------------- inputs
-    def _page_inputs(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Text fields (outlined, floating label)")
-        m.MTextField(c, t, label="Name", placeholder="Your name",
-                     width=360).place(x=28, y=116)
-        m.MTextField(c, t, label="Email", value="user@example.com",
-                     width=360).place(x=412, y=116)
-
-        self._section(c, 28, 226, "Select (menu popup)")
-        m.MSelect(c, t, "Fruit", ["Apple", "Banana", "Cherry"], value="Cherry",
-                  width=360, on_change=lambda v: self.snack("picked " + str(v))
-                  ).place(x=28, y=242)
-
-        self._section(c, 28, 336, "Search bar (elevation 3)")
-        m.MSearchBar(c, t, "Search components", width=720,
-                     on_click=lambda: self.snack("search tapped")
-                     ).place(x=28, y=352)
-
-        self._section(c, 28, 452, "Slider (handle 16dp, 44dp while dragging)")
-        m.MSlider(c, t, 0.6, show_value=True, width=700).place(x=28, y=470)
-
-        self._section(c, 28, 552, "Progress")
-        m.MProgress(c, t, 0.6, width=380).place(x=28, y=584)
-        m.MCircularProgress(c, t, 0.75, size=40).place(x=460, y=574)
-        m.MCircularProgress(c, t, indeterminate=True, size=40).place(x=520, y=574)
-
-    # ------------------------------------------------------------- selection
-    def _page_selection(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Checkbox (48dp touch target)")
-        m.MCheckbox(c, t, True,
-                    on_change=lambda v: self.snack("checkbox: " + str(v))).place(x=28, y=118)
-        self._label(c, 92, 136, "Accepted")
-        m.MCheckbox(c, t, False).place(x=220, y=118)
-        self._label(c, 284, 136, "Unchecked")
-
-        self._section(c, 28, 216, "Radio")
-        m.MRadio(c, t, True,
-                 on_change=lambda v: self.snack("radio: " + str(v))).place(x=28, y=234)
-        self._label(c, 92, 252, "Option A (selected)")
-        m.MRadio(c, t, False).place(x=260, y=234)
-        self._label(c, 324, 252, "Option B")
-
-        self._section(c, 28, 312, "Switch (track 52x32, thumb 16-24)")
-        m.MSwitch(c, t, True,
-                  on_change=lambda v: self.snack("switch: " + str(v))).place(x=28, y=330)
-        self._label(c, 108, 350, "Notifications on")
-        m.MSwitch(c, t, False).place(x=280, y=330)
-        self._label(c, 360, 350, "Notifications off")
-
-        self._section(c, 28, 408, "States fire callbacks")
-        self._label(c, 28, 452, "Every change above shows a snackbar.",
-                    role="on_surface_variant")
-
-    # ----------------------------------------------------------------- chips
-    def _page_chips(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Assist")
-        m.MChip(c, t, "Assist", mode="assist", icon="\u2605").place(x=28, y=116)
-        self._section(c, 28, 188, "Filter (click to toggle)")
-        m.MChip(c, t, "Comedy", selected=True).place(x=28, y=204)
-        m.MChip(c, t, "Action").place(x=140, y=204)
-        m.MChip(c, t, "Drama").place(x=240, y=204)
-        self._section(c, 28, 276, "Input (x clears)")
-        m.MChip(c, t, "Input chip", mode="input").place(x=28, y=292)
-        self._section(c, 28, 364, "Suggestion (elevation 1)")
-        m.MChip(c, t, "Suggestion", mode="suggestion").place(x=28, y=380)
-        self._label(c, 28, 470, "Selected filter chips: secondary-container, no outline, check mark.",
-                    role="on_surface_variant")
-
-    # ----------------------------------------------------------------- cards
-    def _page_cards(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Cards (radius 12, hover lifts)")
-        co = m.MCard(c, t, 400, 88, level="outlined")
-        co.text(20, 24, "Outlined card", role="title-small")
-        co.text(20, 52, "surface + 1dp outline_variant", role="body-medium",
-                color=t.c("on_surface_variant"))
-        co.place(x=28, y=116)
-        ce = m.MCard(c, t, 400, 88, level="elevated")
-        ce.text(20, 24, "Elevated card", role="title-small")
-        ce.text(20, 52, "surface_container_low + elevation 1", role="body-medium",
-                color=t.c("on_surface_variant"))
-        ce.place(x=452, y=116)
-
-        self._section(c, 28, 268, "List (two-line 72dp, click to select)")
-        m.MList(c, t, [("Inbox", "Primary mail", "\u2709"),
-                       ("Starred", "3 items", "\u2605"),
-                       ("Sent", "Yesterday", "\u2192")],
-                width=760, two_line=True, selected=0,
-                on_select=lambda i: self.snack("list item " + str(i))).place(
-            x=28, y=284)
-
-        self._section(c, 28, 540, "Divider")
-        m.MDivider(c, t, width=760).place(x=28, y=576)
-
-    # ----------------------------------------------------------------- table
-    def _page_table(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Data table (header 56 title-small, rows 52)")
-        m.MDataTable(c, t, ["Name", "Qty", "Price", "Total"],
-                     [["Alpha", "2", "1.00", "2.00"],
-                      ["Beta", "5", "3.25", "16.25"],
-                      ["Gamma", "1", "9.99", "9.99"]],
-                     width=760).place(x=28, y=116)
-
-        self._section(c, 28, 380, "Badge")
-        m.MBadge(c, t).place(x=28, y=404)
-        m.MBadge(c, t, 99).place(x=52, y=398)
-
-        self._section(c, 28, 464, "Tooltip (inverse surface)")
-        m.MTooltip(c, t, "Save to library").place(x=28, y=480)
-
-    # ------------------------------------------------------------ navigation
-    def _page_navigation(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Tabs (3dp indicator, no fill)")
-        self._tab_text = self._reg(c, c.create_text(
-            28, 190, anchor="w", text="Overview content", font=font(t, "body-medium"),
-            fill=t.c("on_surface_variant")), "on_surface_variant")
-        m.MTabs(c, t, ["Overview", "Details", "Activity"], width=560, active=0,
-                on_select=lambda i: c.itemconfigure(
-                    self._tab_text, text=["Overview content",
-                                          "Details content",
-                                          "Activity content"][i])
-                ).place(x=28, y=116)
-
-        self._section(c, 28, 250, "Navigation bar (64dp, elevation 2)")
-        self._nb_text = self._reg(c, c.create_text(
-            28, 396, anchor="w", text="Home page", font=font(t, "body-medium"),
-            fill=t.c("on_surface_variant")), "on_surface_variant")
-        m.MNavigationBar(c, t, [("Home", "\u2302"), ("Library", "\u25a1"),
-                                ("You", "\u263a")], width=560, active=0,
-                         on_select=lambda i: c.itemconfigure(
-                             self._nb_text, text=["Home page", "Library page",
-                                                  "You page"][i])
-                         ).place(x=28, y=266)
-
-        self._section(c, 28, 440, "Navigation rail + Breadcrumbs")
-        m.MNavigationRail(c, t, [("Home", "\u2302"), ("Search", "\u2315"),
-                                 ("You", "\u263a")], active=0,
-                          on_select=lambda i: self.snack("rail " + str(i))
-                          ).place(x=28, y=456)
-        m.MBreadcrumbs(c, t, ["Home", "Library", "Components"], width=420,
-                       on_select=lambda i: self.snack("crumb " + str(i))
-                       ).place(x=140, y=470)
-
-    # --------------------------------------------------------------- overlays
-    def _show_dialog(self, c):
-        if self._dialog is not None:
-            try:
-                self._dialog.destroy()
-            except tk.TclError:
-                pass
-            self._dialog = None
-        d = m.MDialog(c, self.theme, "Confirm", body="Delete this item?",
-                      actions=("Cancel", "Delete"), width=340, height=160,
-                      on_action=lambda a: (self.snack("dialog: " + a),
-                                           self._close_dialog()))
-        d.place(x=int((PAGE_W - 340) / 2), y=int((PAGE_H - 160) / 2))
-        d.play_enter()
+    # -------------------------------------------------------------- dialogs
+    def _show_dialog(self):
+        self._close_dialog()
+        d = self.kit.dialog(self, "Confirm", "Delete this item?", ("Cancel", "Delete"))
+        if self.kit.name == "md":
+            d.place(x=int((PAGE_W - 340) / 2), y=int((PAGE_H - 160) / 2))
+            d.play_enter()
+        else:
+            d.show(block=False)
         self._dialog = d
 
     def _close_dialog(self):
         if self._dialog is not None:
             try:
-                self._dialog.destroy()
-            except tk.TclError:
+                if self.kit.name == "md":
+                    self._dialog.destroy()
+                else:
+                    self._dialog.hide()
+            except Exception:
                 pass
             self._dialog = None
 
-    def _page_overlays(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Menu (48dp items, elevation 2)")
-        m.MMenu(c, t, ["New file", "Open", "Save", "Share", "Delete"],
-                width=220, selected=2,
-                on_select=lambda i: self.snack("menu: " +
-                                               ["New file", "Open", "Save",
-                                                "Share", "Delete"][i])
-                ).place(x=28, y=116)
+    # --------------------------------------------------------------- pages
+    def _page_buttons(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Buttons (hover lifts)")
+        for i, v in enumerate(["filled", "tonal", "outlined", "text"]):
+            k.button(c, 28 + i * 152, 116, v.capitalize(), style=v,
+                     on_click=lambda v=v: self.snack(v + " button clicked"))
+        k.button(c, 28, 190, "Disabled", style="filled", enabled=False)
+        k.button(c, 152, 190, "Open dialog", style="elevated",
+                 on_click=lambda: self._show_dialog())
 
-        self._section(c, 320, 100, "Bottom sheet (radius 28 top)")
-        m.MBottomSheet(c, t, "Bottom sheet",
-                       body="Grab handle + 28dp top corner.",
-                       width=420, height=170).place(x=320, y=116)
+        self._section(c, 28, 286, "Icon buttons (40dp)")
+        for i, (g, v) in enumerate([("\u2665", "standard"), ("\u2605", "filled"),
+                                    ("\u270e", "tonal"), ("\u2691", "outlined")]):
+            k.icon_button(c, 28 + i * 52, 302, g, style=v, on_click=lambda: self.snack("icon button"))
+        k.badge(c, 252, 316, 8)
+
+        self._section(c, 28, 402, "Segmented (pill, animated selection)")
+        k.segmented(c, 28, 418, ["Day", "Week", "Month"], 420, 1,
+                    lambda i: self.snack("segment " + ["Day", "Week", "Month"][i]))
+
+        self._section(c, 28, 512, "FAB (elevation 3)")
+        k.fab(c, 28, 530, on_click=lambda: self.snack("FAB tapped"))
+        k.extended_fab(c, 140, 530, "Compose", "\u270e", on_click=lambda: self.snack("extended FAB"))
+
+    def _page_inputs(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Text fields")
+        k.text_field(c, 28, 116, "Name", placeholder="Your name", width=360)
+        k.text_field(c, 412, 116, "Email", placeholder="email", value="user@example.com", width=360)
+
+        self._section(c, 28, 226, "Select (menu popup)")
+        k.select(c, 28, 242, "Fruit", ["Apple", "Banana", "Cherry"], "Cherry", 360,
+                 lambda v: self.snack("picked " + str(v)))
+
+        self._section(c, 28, 336, "Search")
+        k.search_bar(c, 28, 352, "Search components", 720, lambda: self.snack("search tapped"))
+
+        self._section(c, 28, 452, "Slider")
+        k.slider(c, 28, 470, 0.6, width=700)
+
+        self._section(c, 28, 552, "Progress")
+        k.progress(c, 28, 584, 0.6, width=380)
+        k.ring(c, 460, 584, 0.75, size=40)
+        k.ring(c, 520, 584, None, size=40)
+
+    def _page_selection(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Checkbox")
+        k.checkbox(c, 28, 118, "Accepted", True, lambda v: self.snack("checkbox: " + str(v)))
+        k.checkbox(c, 220, 118, "Unchecked", False)
+
+        self._section(c, 28, 216, "Radio")
+        k.radio(c, 28, 234, "Option A (selected)", True, group="sel",
+                on_change=lambda v: self.snack("radio: " + str(v)))
+        k.radio(c, 260, 234, "Option B", False, group="sel")
+
+        self._section(c, 28, 312, "Switch")
+        k.switch(c, 28, 330, "Notifications on", True, lambda v: self.snack("switch: " + str(v)))
+        k.switch(c, 280, 330, "Notifications off", False)
+
+        self._section(c, 28, 408, "States fire callbacks")
+        self._label(c, 28, 452, "Every change above shows a snackbar.", alias="variant")
+
+    def _page_chips(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Assist")
+        k.chip(c, 28, 116, "Assist", mode="assist", icon="\u2605")
+        self._section(c, 28, 188, "Filter (click to toggle)")
+        k.chip(c, 28, 204, "Comedy", selected=True)
+        k.chip(c, 140, 204, "Action")
+        k.chip(c, 240, 204, "Drama")
+        self._section(c, 28, 276, "Input (x clears)")
+        k.chip(c, 28, 292, "Input chip", mode="input")
+        self._section(c, 28, 364, "Suggestion")
+        k.chip(c, 28, 380, "Suggestion", mode="suggestion")
+        self._label(c, 28, 470, "Selected filter chips: container fill, no outline, check mark.", alias="variant")
+
+    def _page_cards(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Cards (hover lifts)")
+        k.card(c, 28, 116, 400, 88, "Outlined card", "surface + 1dp outline", level="outlined")
+        k.card(c, 452, 116, 400, 88, "Elevated card", "elevation 1", level="elevated")
+
+        self._section(c, 28, 268, "List (two-line, click to select)")
+        k.list_view(c, 28, 284, [("Inbox", "Primary mail", "\u2709"),
+                                 ("Starred", "3 items", "\u2605"),
+                                 ("Sent", "Yesterday", "\u2192")], 760, 0,
+                    lambda i: self.snack("list item " + str(i)))
+
+        self._section(c, 28, 540, "Divider")
+        k.divider(c, 28, 576, 760)
+
+    def _page_table(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Data table (header 56, rows 52)")
+        k.table(c, 28, 116, ["Name", "Qty", "Price", "Total"],
+                [["Alpha", "2", "1.00", "2.00"],
+                 ["Beta", "5", "3.25", "16.25"],
+                 ["Gamma", "1", "9.99", "9.99"]], 760)
+
+        self._section(c, 28, 380, "Badge")
+        k.badge(c, 28, 404)
+        k.badge(c, 52, 398, 99)
+
+        self._section(c, 28, 464, "Tooltip")
+        k.tooltip(c, 28, 480, "Save to library")
+
+    def _page_navigation(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Tabs (3dp indicator)")
+        self._tab_text = self._reg(c, c.create_text(28, 190, anchor="w",
+            text="Overview content", font=k.font("body-medium"), fill=k.c("variant")),
+            "alias", "variant")
+        k.tabs(c, 28, 116, ["Overview", "Details", "Activity"], 560, 0,
+              lambda i: c.itemconfigure(self._tab_text,
+                                       text=["Overview content", "Details content",
+                                             "Activity content"][i]))
+
+        self._section(c, 28, 250, "Navigation bar (64dp)")
+        self._nb_text = self._reg(c, c.create_text(28, 396, anchor="w",
+            text="Home page", font=k.font("body-medium"), fill=k.c("variant")),
+            "alias", "variant")
+        k.nav_bar(c, 28, 266, [("Home", "\u2302"), ("Library", "\u25a1"),
+                               ("You", "\u263a")], 560, 0,
+                   lambda i: c.itemconfigure(self._nb_text,
+                                             text=["Home page", "Library page",
+                                                  "You page"][i]))
+
+        self._section(c, 28, 440, "Navigation rail + Breadcrumbs")
+        k.nav_rail(c, 28, 456, [("Home", "\u2302"), ("Search", "\u2315"),
+                                ("You", "\u263a")], 0, lambda i: self.snack("rail " + str(i)))
+        k.breadcrumbs(c, 140, 470, ["Home", "Library", "Components"], 420,
+                      lambda i: self.snack("crumb " + str(i)))
+
+    def _page_overlays(self, c):
+        k = self.kit
+        self._section(c, 28, 100, "Menu")
+        k.menu_preview(c, 28, 116, ["New file", "Open", "Save", "Share", "Delete"],
+                       lambda i: self.snack("menu: " + ["New file", "Open", "Save",
+                                                        "Share", "Delete"][i]))
+
+        self._section(c, 320, 100, "Bottom sheet")
+        k.bottom_sheet(c, 320, 116, "Bottom sheet", "Grab handle + 28dp top corner.", 420, 170)
 
         self._section(c, 28, 372, "Triggers")
-        m.MButton(c, t, "Open dialog", variant="tonal",
-                  on_click=lambda: self._show_dialog(c)).place(x=28, y=390)
-        m.MButton(c, t, "Show snackbar", variant="outlined",
-                  on_click=lambda: self.snack("This is a snackbar")
-                  ).place(x=188, y=390)
-        m.MButton(c, t, "Action snackbar", variant="text",
-                  on_click=lambda: self.snack("Undo something?", action="Undo")
-                  ).place(x=368, y=390)
-        self._label(c, 28, 500, "Dialog and snackbar render above the page; "
-                                "snackbars auto-dismiss after 4s.",
-                    role="on_surface_variant")
+        k.button(c, 28, 390, "Open dialog", style="tonal", on_click=lambda: self._show_dialog())
+        k.button(c, 188, 390, "Show snackbar", style="outlined", on_click=lambda: self.snack("This is a snackbar"))
+        k.button(c, 368, 390, "Action snackbar", style="text", on_click=lambda: self.snack("Undo something?", action="Undo"))
+        self._label(c, 28, 500, "Dialog and snackbar render above the page; snackbars auto-dismiss after 4s.", alias="variant")
 
-    # ---------------------------------------------------------------- pickers
     def _page_pickers(self, c):
-        t = self.theme
-        self._section(c, 28, 100, "Date picker (today ring, selected circle)")
-        m.MDatePicker(c, t, 2026, 12, 12, width=320,
-                      on_select=lambda y, mo, d: self.snack("date %04d-%02d-%02d" % (y, mo, d))
-                      ).place(x=28, y=116)
+        k = self.kit
+        self._section(c, 28, 100, "Date picker")
+        k.date_picker(c, 28, 116, 2026, 12, 12, 320,
+                      lambda y, mo, d: self.snack("date %04d-%02d-%02d" % (y, mo, d)))
 
         self._section(c, 420, 100, "Time picker (clock face)")
-        m.MTimePicker(c, t, 3, 30, False, size=220,
-                      on_change=lambda h, mi, pm: self.snack("time %d:%02d %s" % (h, mi, "PM" if pm else "AM"))).place(
-            x=420, y=116)
+        k.time_picker(c, 420, 116, 3, 30, False, 220,
+                      lambda h, mi, pm: self.snack("time %d:%02d %s" % (h, mi, "PM" if pm else "AM")))
 
         self._section(c, 28, 492, "Top app bar (centered title variant)")
-        m.MTopAppBar(c, t, "Centered title", width=720, leading="\u2630",
-                     trailing=("\u22ee",), center=True).place(x=28, y=508)
+        k.top_bar_preview(c, 28, 508, "Centered title", 720, center=True)
 
-    # --------------------------------------------------------------- settings
     def _page_settings(self, c):
-        t = self.theme
+        k = self.kit
         self._section(c, 28, 100, "Scheme (re-themes the whole app)")
-        for i, mode in enumerate(["light", "dark", "black"]):
-            m.MButton(c, t, mode.capitalize(), variant="outlined",
-                      on_click=lambda mode=mode: self._set_mode(mode)
-                      ).place(x=28 + i * 152, y=116)
+        for i, mode in enumerate(k.schemes):
+            k.button(c, 28 + i * 152, 116, mode.capitalize(), style="outlined",
+                     on_click=lambda mode=mode: self._set_scheme(mode))
 
-        self._section(c, 28, 226, "Palette preview")
-        for i, role in enumerate(["primary", "secondary", "tertiary",
-                                  "surface_container_high"]):
+        self._section(c, 28, 226, "Engine (rebuilds every page)")
+        k.button(c, 28, 242, "Material (tkmd)", style="filled" if k.name == "md" else "outlined",
+                 on_click=lambda: self._switch_engine("md"))
+        k.button(c, 240, 242, "Fluent (tkfd)", style="filled" if k.name == "fd" else "outlined",
+                 on_click=lambda: self._switch_engine("fd"))
+
+        self._section(c, 28, 336, "Palette preview")
+        roles = k.palette()
+        for i, role in enumerate(roles):
             x = 28 + i * 190
-            self._reg(c, c.create_rectangle(x, 246, x + 48, 294,
-                                            fill=t.c(role), outline=""), role)
-            self._label(c, x, 316, role, role="on_surface_variant")
+            self._reg(c, c.create_rectangle(x, 356, x + 48, 404, fill=k.crole(role), outline=""),
+                      "role", role)
+            self._label(c, x, 426, role, alias="variant")
 
-        self._section(c, 28, 380, "About")
-        info = ("tkdesign %s - Material Design 3 for tkinter  |  Python %s"
-                % (m.__version__, sys.version.split()[0]))
-        self._label(c, 28, 424, info)
-        self._label(c, 28, 448, "Pure standard library, zero dependencies - two-layer official shadows, "
-                    "3px/2dp focus indicator, MD3 motion.",
-                    role="on_surface_variant")
-        self._label(c, 28, 470, "HiDPI: python main.py --scale 2.0",
-                    role="on_surface_variant")
-        self._label(c, 28, 500, "Scheme buttons above re-theme every widget live.",
-                    role="on_surface_variant")
-
-    # ----------------------------------------------------------------- theme
-    def _set_mode(self, mode):
-        if mode == self.theme.mode:
-            return
-        self.theme.set_mode(mode)
-        for p in self.pages.values():
-            p.configure(bg=self.theme.c("background"))
-        self.nav.configure(bg=self.theme.c("background"))
-        self.container.configure(bg=self.theme.c("background"))
-        self._refresh_static()
-        self._draw_nav()
+        self._section(c, 28, 470, "About")
+        a = k.about()
+        for i, line in enumerate(a):
+            self._label(c, 28, 500 + i * 22, line, alias="title" if i == 0 else "variant")
 
 
 def main():
     ap = argparse.ArgumentParser(description="tkdesign studio")
-    ap.add_argument("--mode", default="light",
-                    choices=["light", "dark", "black"])
+    ap.add_argument("--engine", default="md", choices=["md", "fd"])
+    ap.add_argument("--mode", default="light", choices=["light", "dark", "black"])
     ap.add_argument("--scale", default=None, type=float)
     args = ap.parse_args()
     if args.scale:
-        tokens.set_scale(args.scale)
+        from tkmd import tokens as t0
+        from tkfd import tokens as t1
+        t0.set_scale(args.scale)
+        t1.set_scale(args.scale)
     root = tk.Tk()
-    App(root, args.mode)
+    App(root, args.engine, args.mode)
     root.mainloop()
 
 

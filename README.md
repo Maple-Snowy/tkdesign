@@ -9,7 +9,7 @@ self-contained control set with no shared code between themes:
 |---|---|---|
 | `tkmd/` | Material Design 3 (Google) | v0.5.0 - 31 components, spec-matched |
 | `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.0 - 15 components, token-matched |
-| `demo/` | multi-page interactive demo app (MD3) | runs on `tkmd` |
+| `demo/` | multi-page interactive demo app (MD3 + Fluent) | runs on `tkmd` + `tkfd` |
 
 The two theme packages intentionally share **no** components or internals: if a
 widget's logic is identical in both systems, it is simply implemented twice.
@@ -91,14 +91,19 @@ Gallery: `python3 -m tkfd`.
 
 ## Demo app
 
-A multi-page, fully interactive application covering every control, with live
-snackbar / dialog / menu / theme-switching feedback. The demo directory
-contains **no control code** - every widget is imported from `tkmd/`.
+A multi-page, fully interactive application with a **manual engine switch**
+(Material / Fluent) in the top bar, plus live scheme switching and
+snackbar / dialog / menu feedback. The demo directory contains **no control
+code** - every widget is imported from `tkmd/` or `tkfd/` through a thin
+factory adapter (`demo/kit.py`); components that do not exist in the active
+engine render a dashed placeholder card, so all 10 pages keep a stable
+layout in both engines.
 
 ```sh
-python demo/main.py                 # light scheme
-python demo/main.py --mode dark     # dark
-python demo/main.py --mode black    # true-black (AMOLED)
+python demo/main.py                 # Material, light scheme
+python demo/main.py --engine fd     # Fluent (WinUI 3), light
+python demo/main.py --mode dark     # dark scheme
+python demo/main.py --mode black    # true-black (Material only; Fluent maps to dark)
 python demo/main.py --scale 2.0     # HiDPI
 # headless: xvfb-run -a python demo/main.py
 ```

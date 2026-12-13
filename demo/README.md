@@ -1,23 +1,33 @@
-# tkmd studio
+# tkdesign studio
 
-A standard, self-contained, **multi-page interactive demo application** for
-[tkmd](https://github.com/Maple-Snowy/tkmd) - Material Design 3 for
-Python tkinter, rendered with zero third-party dependencies (pure hand-drawn
-Canvas, SDF-baked two-layer official shadows, MD3 motion).
+A standard, self-contained, **multi-page interactive demo application** with a
+**manual engine switch** in the top bar:
+
+- **MD** - [tkmd](https://github.com/Maple-Snowy/tkdesign) Material Design 3
+- **FD** - [tkfd](https://github.com/Maple-Snowy/tkdesign) Fluent Design (WinUI 3)
+
+Both render with zero third-party dependencies (pure hand-drawn Canvas,
+two-layer official shadows, official motion curves). Switching engines
+rebuilds every page; switching schemes re-themes it live. The demo owns no
+control code - every widget comes from `tkmd/` / `tkfd/` through `kit.py`, a
+thin factory adapter; components missing in the active engine render a
+dashed placeholder card.
 
 ## Run
 
 Requires Python 3.8+ with Tk (the system Tk on Windows/macOS; `python3-tk` on
-Debian/Ubuntu).
+Debian/Ubuntu). Run from the repository root so the `tkmd` / `tkfd` packages
+are importable.
 
 ```sh
-python main.py                 # light scheme
-python main.py --mode dark     # dark scheme
-python main.py --mode black    # true-black (AMOLED)
-python main.py --scale 2.0     # HiDPI
+python demo/main.py                 # Material, light scheme
+python demo/main.py --engine fd     # Fluent (WinUI 3), light
+python demo/main.py --mode dark     # dark scheme
+python demo/main.py --mode black    # true-black (Material only; Fluent maps to dark)
+python demo/main.py --scale 2.0     # HiDPI
 ```
 
-On Linux without a display server: `xvfb-run -a python main.py`.
+On Linux without a display server: `xvfb-run -a python demo/main.py`.
 
 ## Layout
 
@@ -58,8 +68,10 @@ tkmd studio
 ## Files
 
 ```
-main.py        entry point + multi-page app shell
-tkmd/     the bundled library (36 modules, no dependencies)
-README.md      this file
-requirements.txt  (nothing to install - standard library only)
+main.py          entry point + multi-page app shell
+kit.py           engine kit: unified factory API over tkmd / tkfd
+tkmd/            the Material library (36 modules, no dependencies)
+tkfd/            the Fluent library (WinUI 3, no dependencies)
+README.md        this file
+requirements.txt (nothing to install - standard library only)
 ```
