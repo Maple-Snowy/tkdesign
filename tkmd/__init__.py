@@ -15,6 +15,7 @@ from . import motion
 from .motion import EASE, DURATION, Tween, cubic_bezier
 from .ripple import ripple
 from . import elevation
+from . import surface
 from .theme import Theme
 from .widgets import (
     MW, MButton, MIconButton, MCard, MSwitch, MCheckbox, MRadio, MProgress,
@@ -24,7 +25,7 @@ from .widgets import (
     MBottomSheet, MDatePicker, MTimePicker, MDivider, MBadge, MTooltip, snackbar,
 )
 
-__version__ = "0.5.3"
+__version__ = "0.6.0"
 __all__ = [
     "LIGHT", "DARK", "RADII", "FAM", "SCHEMES", "TYPE", "ELEVATION", "font",
     "STATE", "FOCUS_INDICATOR",

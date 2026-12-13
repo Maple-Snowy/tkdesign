@@ -13,7 +13,7 @@ no shared code with tkmd by design.
     tkfd.MButton(root, theme, "Click me").pack(padx=16, pady=16)
     root.mainloop()
 """
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 from . import tokens
 from .theme import Theme

@@ -81,8 +81,8 @@ class MSegmentedButton(MW):
         for i, lab in enumerate(self.labels):
             cx = i * self.sw + self.sw / 2
             if i == self.selected:
-                if icons.font(-14) is not None:
-                    icons.draw(self, cx - 14, H / 2, "check", -14,
+                if icons.font(-18) is not None:
+                    icons.draw(self, cx - 13, H / 2, "check", -18,
                                t.c("on_secondary_container"))
                 else:
                     self.create_text(cx - 14, H / 2, text="\u2713", font=font("label-large"),

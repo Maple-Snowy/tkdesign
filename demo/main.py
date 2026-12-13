@@ -215,7 +215,7 @@ class App(object):
         y = btn.winfo_rooty() + btn.winfo_height() + 4
         self._flyout = self.kit.menu_flyout(list(self.kit.schemes),
                                             on_select=lambda i, v: self._set_scheme(v),
-                                            width=w)
+                                            width=w, host=self.pages[self._current])
         self._flyout.show_at(x, y)
 
     def _open_engine_menu(self, btn):
@@ -224,7 +224,7 @@ class App(object):
         y = btn.winfo_rooty() + btn.winfo_height() + 4
         self._flyout = self.kit.menu_flyout(["Material (tkmd)", "Fluent (tkfd)"],
                                             on_select=lambda i, v: self._switch_engine("md" if i == 0 else "fd"),
-                                            width=170)
+                                            width=170, host=self.pages[self._current])
         self._flyout.show_at(x, y)
 
     # --------------------------------------------------------------- sidebar
@@ -305,15 +305,30 @@ class App(object):
     # -------------------------------------------------------------- dialogs
     def _show_dialog(self):
         self._close_dialog()
-        d = self.kit.dialog(self, "Confirm", "Delete this item?", ("Cancel", "Delete"))
+        page = self.pages[self._current]
+        # a dialog without a backdrop reads as a panel dropped on top of the page;
+        # the chrome dims too, otherwise the modal only half-applies
+        for surface_canvas in (page, self.nav, self.topbar):
+            self.kit.scrim(surface_canvas, dismiss=self._on_scrim)
+        d = self.kit.dialog(self, "Confirm", "Delete this item?", ("Cancel", "Delete"),
+                            host=page)
         if self.kit.name == "md":
             d.place(x=int((PAGE_W - 340) / 2), y=int((PAGE_H - 160) / 2))
             d.play_enter()
         else:
             d.show(block=False)
         self._dialog = d
+        self._dialog_page = page
+
+    def _on_scrim(self, _event):
+        self._close_dialog()
 
     def _close_dialog(self):
+        page = getattr(self, "_dialog_page", None)
+        if page is not None:
+            for surface_canvas in (page, self.nav, self.topbar):
+                self.kit.clear_scrim(surface_canvas)
+            self._dialog_page = None
         if self._dialog is not None:
             try:
                 if self.kit.name == "md":

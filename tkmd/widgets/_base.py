@@ -19,6 +19,7 @@ import tkinter as tk
 from .. import tokens
 from .._utils import drop_images
 from ..elevation import build as _build_shadow, edge_bg, pad_for
+from .. import surface
 
 
 class _ScaledEvent(object):
@@ -53,17 +54,32 @@ class MW(tk.Canvas):
         self.W = w
         self.H = h
         self._shadow = None
+        self._master = master
+        self._host = (surface.host(master)
+                      if isinstance(master, tk.Canvas) else None)
+        self._shadow_queued = False
+        self._backdrop = None
         self._sync_pad()
         super().__init__(master,
                          width=int(round(w * self.s)) + 2 * self._pad,
                          height=int(round(h * self.s)) + 2 * self._pad,
                          bg=theme.c(theme.bg_token), highlightthickness=0, **kw)
         theme.register(self)
+        if self._host is not None:
+            self.bind("<Configure>", self._on_configure, add="+")
+            self.bind("<Destroy>", self._on_destroy, add="+")
         self.redraw()
 
     def _sync_pad(self):
-        """Shadow margin. Dark schemes carry elevation tonally, not as shadow."""
-        if self._pad_level and not self.theme.dark():
+        """Shadow margin.
+
+        A widget placed on a Canvas has its shadow painted by that canvas
+        (surface.py), so it keeps tight bounds: a margin would be an opaque
+        square, larger than the control and covering its neighbours, which is
+        what made a round control look like it had square corners. Only a
+        widget on a non-canvas master still carries the margin itself.
+        """
+        if self._pad_level and not self.theme.dark() and self._host is None:
             self._pad = int(round(pad_for(self._pad_level) * self.s))
         else:
             self._pad = 0
@@ -122,7 +138,9 @@ class MW(tk.Canvas):
             kw["x"] = int(round(float(kw["x"]) * self.s)) - self._pad
         if "y" in kw:
             kw["y"] = int(round(float(kw["y"]) * self.s)) - self._pad
-        return super().place(**kw)
+        out = super().place(**kw)
+        self._queue_shadow()
+        return out
 
     def bind(self, sequence=None, func=None, add=None):
         if func is None or self.s == 1.0:
@@ -158,16 +176,73 @@ class MW(tk.Canvas):
         """Clear all canvas items, paint the shadow, then the component."""
         self.delete("all")
         drop_images(self)
-        if self.elevation:
+        if self.elevation and self._host is None:
             img = self._shadow_image()
             if img is not None:
                 self._shadow = img
                 tk.Canvas.create_image(self, 0, 0, anchor="nw", image=img)
         self._draw()
+        self._queue_shadow()
+
+    # ---- shadow host --------------------------------------------------------
+    def _on_configure(self, _event):
+        self._queue_shadow()
+
+    def _on_destroy(self, _event):
+        if self._host is not None:
+            self._host.drop(id(self))
+
+    def _queue_shadow(self):
+        """Ask the host canvas to repaint this widget's shadow, once per idle.
+
+        Debounced because <Configure> fires in bursts while a layout settles and
+        a popup grows; the shadow geometry only has to be right at rest.
+        """
+        if self._host is None or self._shadow_queued:
+            return
+        self._shadow_queued = True
+        try:
+            self.after_idle(self._paint_shadow)
+        except tk.TclError:
+            self._shadow_queued = False
+
+    def _paint_shadow(self):
+        self._shadow_queued = False
+        host = self._host
+        if host is None:
+            return
+        key = id(self)
+        try:
+            if not self.winfo_exists() or not self.winfo_ismapped():
+                return
+            x, y = self.winfo_x(), self.winfo_y()
+        except tk.TclError:
+            return
+        if self.elevation and not self.theme.dark():
+            host.set(key, x, y,
+                     int(round(self.W * self.s)), int(round(self.H * self.s)),
+                     self._radius() * self.s, self.elevation, s=self.s,
+                     bg=self.theme.c(self.theme.bg_token))
+        else:
+            host.drop(key)
+
+    def set_backdrop(self, color):
+        """Match the canvas margin to an overlay drawn behind this widget.
+
+        A rounded panel shows its canvas background through its corners, so a
+        dialog over a dimmed page has to use the dimmed surface - otherwise the
+        corners read as bright notches around an otherwise dimmed page.
+        """
+        self._backdrop = color
+        try:
+            self.configure(bg=color)
+        except tk.TclError:
+            return
+        self.redraw()
 
     def _theme_changed(self):
         self._sync_pad()
-        self.configure(bg=self.theme.c(self.theme.bg_token),
+        self.configure(bg=self._backdrop or self.theme.c(self.theme.bg_token),
                        width=int(round(self.W * self.s)) + 2 * self._pad,
                        height=int(round(self.H * self.s)) + 2 * self._pad)
         self.redraw()

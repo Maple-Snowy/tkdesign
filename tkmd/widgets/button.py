@@ -130,8 +130,12 @@ class MButton(MW):
         round_rect(self, 0, 0, self.W, self.H, self.H / 2, fill=base, outline=out,
                    width=1 if out else 0)
         if self.focus and not self.disabled:
-            r = self.H / 2 + FOCUS_OFF
-            round_rect(self, -FOCUS_OFF, -FOCUS_OFF, self.W + FOCUS_OFF, self.H + FOCUS_OFF,
+            # the focus indicator is drawn inside the container: a canvas cannot
+            # paint outside its own bounds, so an outer ring would be cut in half
+            # on every edge instead of framing the button
+            inset = FOCUS_TH / 2.0 + 0.5
+            r = self.H / 2 - inset
+            round_rect(self, inset, inset, self.W - inset, self.H - inset,
                        r, outline=self.theme.c("secondary"), width=FOCUS_TH)
         self.create_text(self.W / 2, self.H / 2, text=self.text,
                          font=font("label-large"), fill=fg)

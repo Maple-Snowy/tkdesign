@@ -1,8 +1,10 @@
 """Low-level drawing helpers. No theme import, so no cycles.
 
 Rounded rectangles and circles are rasterised with a signed distance field
-(raster.py) because Tk canvas has no anti-aliasing; the images are premultiplied
-against the canvas background colour.
+(raster.py) because Tk canvas has no anti-aliasing. The baked image carries a
+real alpha channel, so it composites against whatever is actually painted
+underneath instead of a guessed background colour: that is what stops a
+rounded shape from showing square corners or a dark rim.
 
 Everything here takes dp coordinates. When the canvas carries a device scale
 (MW.s), the image is baked at that pixel density and placed through the scaled

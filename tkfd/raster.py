@@ -238,6 +238,48 @@ def arc_ring(d, stroke, start, span, color, bg="#F3F3F3", track=None):
     return img
 
 
+
+
+def disc(d, color, alpha=1.0, bg=None):
+    """Filled circle of diameter d at a constant alpha (a ripple frame).
+
+    A stipple bitmap used to stand in for opacity, which read as a checkerboard
+    over a flat surface; a real alpha disc fades cleanly and composites against
+    the shape underneath.
+    """
+    _check_interp()
+    d = int(round(d))
+    if d <= 0:
+        return None
+    a = max(0.0, min(1.0, float(alpha)))
+    key = ("d2", d, round(a, 3), color)
+    hit = _CACHE.get(key)
+    if hit is not None:
+        return hit
+    if len(_CACHE) > _CACHE_MAX:
+        _CACHE.clear()
+    c = _rgb(color)
+    r = d / 2.0
+    buf = bytearray(d * d * 4)
+    stride = d * 4
+    for y in range(d):
+        yy = y + 0.5 - r
+        base = y * stride
+        for x in range(d):
+            xx = x + 0.5 - r
+            dist = math.sqrt(xx * xx + yy * yy)
+            cov = _cov(dist - r + 0.5)
+            if cov <= 0.0039:
+                continue
+            o = base + x * 4
+            buf[o] = c[0]
+            buf[o + 1] = c[1]
+            buf[o + 2] = c[2]
+            buf[o + 3] = int(a * cov * 255.0 + 0.5)
+    img = png.photo(d, d, buf)
+    _CACHE[key] = img
+    return img
+
 def clear_cache():
     _CACHE.clear()
     _LUT.clear()

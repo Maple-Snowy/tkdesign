@@ -5,23 +5,26 @@ visibly stepped. This module bakes the shape into a PhotoImage instead:
 
   * a signed distance field gives exact per-pixel coverage (what a supersampled
     renderer would produce, but O(1) per pixel)
-  * only pixels the shape actually covers are written; everything else stays
-    TRANSPARENT, so a shape sitting on a shadow does not punch a square hole in
-    it (PhotoImage has no alpha channel, only on/off, so writing background
-    pixels is what produced the square corners)
-  * covered pixels are premultiplied against the known background colour
-  * colours come from a 64-step LUT per (foreground, background) pair
+  * the baked image carries a REAL alpha channel (png.py), so every pixel outside
+    the silhouette stays transparent and composites against whatever is painted
+    underneath. The old code had no alpha, so it premultiplied edge pixels
+    against a guessed background colour and left the rest of the image opaque:
+    that is what made a round control show a square block in its corners, and
+    what drew a dark rim wherever the guess was darker than the real backdrop.
+  * coverage becomes alpha, colours are composited in RGBA space, so the shape
+    sits correctly on a flat surface, on a shadow, or on another shape
 
-Measured cost: ~0.3ms for 18x18, ~1.5ms for 52x32, ~3ms for a 48dp ring.
+Measured cost: ~0.4ms for 18x18, ~2ms for 52x32, ~4ms for a 48dp ring, plus
+zlib for the PNG container. Results are cached per (size, radius, colours).
 """
 import math
 
 import tkinter as tk
 
+from . import png
+
 _CACHE = {}
 _CACHE_MAX = 600
-_LUT_N = 64
-_LUT = {}
 
 
 _INTERP = [None]
@@ -39,35 +42,10 @@ def _check_interp():
     if _INTERP[0] != key:
         _INTERP[0] = key
         _CACHE.clear()
-        _LUT.clear()
 
 
 def _rgb(s):
     return (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16))
-
-
-def _hex(c):
-    return "#%02x%02x%02x" % c
-
-
-def _lut(fg_hex, bg_hex):
-    """64 pre-mixed colours for a (foreground, background) pair."""
-    key = (fg_hex, bg_hex)
-    t = _LUT.get(key)
-    if t is None:
-        fg = _rgb(fg_hex)
-        bg = _rgb(bg_hex)
-        t = [_hex(tuple(int(bg[i] + (fg[i] - bg[i]) * (k / (_LUT_N - 1)) + 0.5)
-                        for i in range(3))) for k in range(_LUT_N)]
-        if len(_LUT) > 256:
-            _LUT.clear()
-        _LUT[key] = t
-    return t
-
-
-def _idx(a):
-    k = int(a * (_LUT_N - 1) + 0.5)
-    return 0 if k < 0 else (_LUT_N - 1 if k >= _LUT_N else k)
 
 
 def _sd_round_rect(x, y, w, h, r):
@@ -120,124 +98,168 @@ def _span(w, h, r, y):
     return (0 if lo < 0 else lo), (w - 1 if hi > w - 1 else hi)
 
 
-def rrect(w, h, r, fill=None, outline=None, ow=1, bg="#FEF7FF"):
-    """Rounded rectangle (a circle when r = min(w, h) / 2).
+def rrect(w, h, r, fill=None, outline=None, ow=1, bg=None):
+    """Rounded rectangle (a circle when r = min(w, h) / 2), as an RGBA image.
 
-    Pixels outside the shape stay transparent; edge pixels are blended toward
-    the bg colour, which must be whatever is actually visible underneath.
+    Everything outside the silhouette is transparent, so the caller no longer
+    has to know what colour sits underneath. `bg` is accepted for call-site
+    compatibility and ignored.
     """
     _check_interp()
     w, h = int(round(w)), int(round(h))
     if w <= 0 or h <= 0:
         return None
     r = min(r, min(w, h) / 2.0)
-    key = ("r", w, h, round(r, 2), fill, outline, ow, bg)
+    key = ("r2", w, h, round(r, 2), fill, outline, ow)
     hit = _CACHE.get(key)
     if hit is not None:
         return hit
     if len(_CACHE) > _CACHE_MAX:
         _CACHE.clear()
 
-    fill_lut = _lut(fill, bg) if fill else None
-    line_lut = _lut(outline, bg) if outline else None
-    ow = float(ow) if outline else 0.0
-    img = tk.PhotoImage(width=w, height=h)
-
-    solid = fill_lut[_LUT_N - 1] if fill_lut is not None else None
+    fg = _rgb(fill) if fill else None
+    lc = _rgb(outline) if outline else None
+    ow = float(ow) if lc is not None else 0.0
+    buf = bytearray(w * h * 4)
+    stride = w * 4
     for y in range(h):
         lo, hi = _span(w, h, r, y)
         core = _extent(w, h, r, y + 0.5, -1.0)
+        if core is not None and core[0] > core[1]:
+            core = None
         yy = y + 0.5
-        runs = []
-        cur = []
-        cur_start = None
+        base = y * stride
         for x in range(lo, hi + 1):
             xc = x + 0.5
             if core is not None and core[0] <= xc <= core[1]:
-                col = solid
+                if fg is None:
+                    continue
+                o = base + x * 4
+                buf[o] = fg[0]
+                buf[o + 1] = fg[1]
+                buf[o + 2] = fg[2]
+                buf[o + 3] = 255
+                continue
+            d = _sd_round_rect(xc, yy, w, h, r)
+            fa = _cov(d) if fg is not None else 0.0
+            la = _cov(abs(d) - ow / 2.0) if lc is not None else 0.0
+            a = la + fa * (1.0 - la)
+            if a <= 0.0039:
+                continue
+            if la >= 0.999:
+                cr, cg, cb = lc
             else:
-                d = _sd_round_rect(xc, yy, w, h, r)
-                col = None
-                if line_lut is not None and ow > 0:
-                    a = _cov(abs(d) - ow / 2.0)
-                    if a > 1e-4:
-                        col = line_lut[_idx(a) or 1]
-                if col is None and fill_lut is not None:
-                    a = _cov(d)
-                    if a > 1e-4:
-                        col = fill_lut[_idx(a) or 1]
-            if col is None:
-                if cur:
-                    runs.append((cur_start, cur))
-                    cur, cur_start = [], None
-            else:
-                if not cur:
-                    cur_start = x
-                cur.append(col)
-        if cur:
-            runs.append((cur_start, cur))
-        for xs, cs in runs:
-            img.put("{" + " ".join(cs) + "}", to=(xs, y))
+                fr = fg[0] if fg is not None else 0.0
+                fgc = fg[1] if fg is not None else 0.0
+                fb = fg[2] if fg is not None else 0.0
+                if la <= 0.0:
+                    cr, cg, cb = fr, fgc, fb
+                else:
+                    k = 1.0 / a
+                    cr = (lc[0] * la + fr * fa * (1.0 - la)) * k
+                    cg = (lc[1] * la + fgc * fa * (1.0 - la)) * k
+                    cb = (lc[2] * la + fb * fa * (1.0 - la)) * k
+            o = base + x * 4
+            buf[o] = int(cr + 0.5)
+            buf[o + 1] = int(cg + 0.5)
+            buf[o + 2] = int(cb + 0.5)
+            buf[o + 3] = int(a * 255.0 + 0.5)
+    img = png.photo(w, h, buf)
     _CACHE[key] = img
     return img
 
 
-def circle(d, fill=None, outline=None, ow=1, bg="#FEF7FF"):
+def circle(d, fill=None, outline=None, ow=1, bg=None):
     return rrect(d, d, d / 2.0, fill=fill, outline=outline, ow=ow, bg=bg)
 
 
-def arc_ring(d, stroke, start, span, color, bg="#FEF7FF", track=None):
+def arc_ring(d, stroke, start, span, color, bg=None, track=None):
     """Progress ring. start is degrees clockwise from 12 o'clock; span is the sweep."""
     _check_interp()
     d = int(round(d))
     stroke = float(stroke)
-    key = ("a", d, stroke, round(start, 1), round(span, 1), color, bg, track)
+    key = ("a2", d, stroke, round(start, 1), round(span, 1), color, track)
     hit = _CACHE.get(key)
     if hit is not None:
         return hit
     if len(_CACHE) > _CACHE_MAX:
         _CACHE.clear()
 
-    color_lut = _lut(color, bg)
-    track_lut = _lut(track, bg) if track else None
+    cr = _rgb(color)
+    tr = _rgb(track) if track else None
+    buf = bytearray(d * d * 4)
+    stride = d * 4
     cx = cy = d / 2.0
     mid = d / 2.0 - stroke / 2.0
-    img = tk.PhotoImage(width=d, height=d)
     a0 = float(start) % 360.0
     span = float(span)
-
     for y in range(d):
         yy = y + 0.5 - cy
-        runs = []
-        cur_start = None
-        cur = []
+        base = y * stride
         for x in range(d):
             dx = x + 0.5 - cx
             dist = math.sqrt(dx * dx + yy * yy)
             band = _cov(abs(dist - mid) - stroke / 2.0)
-            col = None
-            if band > 1e-4:
-                cw = (math.degrees(math.atan2(yy, dx)) + 90.0) % 360.0
-                if ((cw - a0) % 360.0) <= span:
-                    col = color_lut[_idx(band)]
-                elif track_lut is not None:
-                    col = track_lut[_idx(band)]
-            if col is None:
-                if cur:
-                    runs.append((cur_start, cur))
-                    cur, cur_start = [], None
+            if band <= 0.0039:
+                continue
+            cw = (math.degrees(math.atan2(yy, dx)) + 90.0) % 360.0
+            if ((cw - a0) % 360.0) <= span:
+                col = cr
+            elif tr is not None:
+                col = tr
             else:
-                if not cur:
-                    cur_start = x
-                cur.append(col)
-        if cur:
-            runs.append((cur_start, cur))
-        for xs, cs in runs:
-            img.put("{" + " ".join(cs) + "}", to=(xs, y))
+                continue
+            o = base + x * 4
+            buf[o] = col[0]
+            buf[o + 1] = col[1]
+            buf[o + 2] = col[2]
+            buf[o + 3] = int(band * 255.0 + 0.5)
+    img = png.photo(d, d, buf)
     _CACHE[key] = img
     return img
 
 
+
+
+def disc(d, color, alpha=1.0, bg=None):
+    """Filled circle of diameter d at a constant alpha (a ripple frame).
+
+    A stipple bitmap used to stand in for opacity, which read as a checkerboard
+    over a flat surface; a real alpha disc fades cleanly and composites against
+    the shape underneath.
+    """
+    _check_interp()
+    d = int(round(d))
+    if d <= 0:
+        return None
+    a = max(0.0, min(1.0, float(alpha)))
+    key = ("d2", d, round(a, 3), color)
+    hit = _CACHE.get(key)
+    if hit is not None:
+        return hit
+    if len(_CACHE) > _CACHE_MAX:
+        _CACHE.clear()
+    c = _rgb(color)
+    r = d / 2.0
+    buf = bytearray(d * d * 4)
+    stride = d * 4
+    for y in range(d):
+        yy = y + 0.5 - r
+        base = y * stride
+        for x in range(d):
+            xx = x + 0.5 - r
+            dist = math.sqrt(xx * xx + yy * yy)
+            cov = _cov(dist - r + 0.5)
+            if cov <= 0.0039:
+                continue
+            o = base + x * 4
+            buf[o] = c[0]
+            buf[o + 1] = c[1]
+            buf[o + 2] = c[2]
+            buf[o + 3] = int(a * cov * 255.0 + 0.5)
+    img = png.photo(d, d, buf)
+    _CACHE[key] = img
+    return img
+
 def clear_cache():
     _CACHE.clear()
-    _LUT.clear()

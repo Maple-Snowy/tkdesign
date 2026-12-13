@@ -1,12 +1,14 @@
 """MD3 elevation: real soft shadows, zero third-party dependencies.
 
-Tk has no alpha channel for canvas items, but PhotoImage allows per-pixel
-writes, so a shadow can be baked:
+Tk canvas items cannot blur, but a PhotoImage allows per-pixel writes and a
+canvas image with alpha composites against whatever is painted beneath it,
+so a shadow can be baked:
 
   1. signed distance field of the rounded rect
   2. erf() soft edge - mathematically the same gaussian falloff a blur would
      produce, but O(1) per pixel instead of a convolution pass
-  3. premultiplied against the known background colour (no alpha needed)
+  3. written as black in an alpha channel only - the shadow has no colour of its
+     own, so it lands correctly on a surface, on a card, or on a scrim
 
 Official MD3 shadow (md.sys.elevation, material-web _elevation.scss):
 two box-shadow layers per level.
@@ -21,6 +23,8 @@ the cost is paid at creation / theme switch, never per frame.
 """
 import math
 import tkinter as tk
+
+from . import png
 
 # level -> ((key dy, key blur, key spread, key opacity),
 #           (amb dy, amb blur, amb spread, amb opacity))
@@ -142,11 +146,15 @@ def _extent(w, h, r, y, k):
     return inset - k, (w2 - inset) - k
 
 
-def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
+def build(w, h, radius, level, bg_hex=None, pad=None, s=1.0):
     """Return (PhotoImage, pad) for a w x h rounded box at the given level.
 
+    The image is black in an alpha channel only: the shadow colour never has to
+    be guessed, because a canvas image with alpha composites against whatever is
+    really painted underneath - page surface, another shape, or a scrim.
     w/h/radius are device px; s is the device scale so the level parameters
-    (authored in dp) grow with the rest of the widget.
+    (authored in dp) grow with the rest of the widget. `bg_hex` is accepted for
+    call-site compatibility and ignored.
     """
     _check_interp()
     L = LEVELS.get(level, None)
@@ -154,7 +162,7 @@ def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
         return None, 0
     if pad is None:
         pad = int(math.ceil(pad_for(level) * s)) + 1
-    key = (w, h, radius, level, bg_hex, pad, s)
+    key = ("a", w, h, radius, level, pad, s)
     hit = _cache.get(key)
     if hit is not None:
         return hit
@@ -165,13 +173,9 @@ def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
         if sigma <= 0:
             continue
         layers.append((dy * s, sigma, spread * s, opacity))
+    if not layers:
+        return None, 0
     W, H = w + 2 * pad, h + 2 * pad
-    bg = _rgb(bg_hex)
-    mix = []
-    for i in range(_MIX_N):
-        a = i / (_MIX_N - 1)
-        mix.append("#%02x%02x%02x" % tuple(int(bg[k] * (1.0 - a)) for k in range(3)))
-    bg_flat = bg_hex
     # per-layer row geometry: transition band and constant core, in shape coords
     band = [(_REACH * sigma + spread) for _, sigma, spread, _ in layers]
     # composite alpha where every layer is already at full strength
@@ -179,8 +183,8 @@ def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
     for _, _, _, opacity in layers:
         core_a *= (1.0 - opacity)
     core_a = 1.0 - core_a
-    core_col = mix[int(core_a * (_MIX_N - 1))] if core_a > 0.004 else bg_flat
-    img = tk.PhotoImage(width=W, height=H)
+    buf = bytearray(W * H * 4)
+    stride = W * 4
     sqrt2 = math.sqrt(2.0)
     for py in range(H):
         yy_local = py + 0.5 - pad
@@ -202,7 +206,6 @@ def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
             else:
                 core = (max(core[0], cr[0]), min(core[1], cr[1]))
         if hi_x is None:
-            img.put("{" + " ".join([bg_flat] * W) + "}", to=(0, py))
             continue
         if core is not None and core[0] > core[1]:
             core = None
@@ -210,30 +213,29 @@ def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
         hi = int(math.ceil(hi_x + pad)) + 1
         lo = 0 if lo < 0 else lo
         hi = W - 1 if hi > W - 1 else hi
-        row = [bg_flat] * lo
+        base = py * stride
         for px in range(lo, hi + 1):
             x = px + 0.5 - pad
             if core is not None and core[0] <= x <= core[1]:
-                row.append(core_col)
+                a = core_a
+            else:
+                a = 0.0
+                for dy, sigma, spread, opacity in layers:
+                    d = _sdf(x, py + 0.5 - pad - dy, w, h, radius)
+                    t = (d + spread) / (sigma * sqrt2)
+                    if t <= -_T_MAX:
+                        al = opacity
+                    elif t >= _T_MAX:
+                        al = 0.0
+                    else:
+                        al = 0.5 * (1.0 - _ERF[int((t + _T_MAX) * 64.0)]) * opacity
+                    a = a + al * (1.0 - a)
+            if a <= 0.0039:
                 continue
-            a = 0.0
-            for dy, sigma, spread, opacity in layers:
-                d = _sdf(x, py + 0.5 - pad - dy, w, h, radius)
-                t = (d + spread) / (sigma * sqrt2)
-                if t <= -_T_MAX:
-                    al = opacity
-                elif t >= _T_MAX:
-                    al = 0.0
-                else:
-                    al = 0.5 * (1.0 - _ERF[int((t + _T_MAX) * 64.0)]) * opacity
-                a = a + al * (1.0 - a)
-            row.append(mix[int(a * (_MIX_N - 1))] if a >= 0.004 else bg_flat)
-        row.extend([bg_flat] * (W - len(row)))
-        img.put("{" + " ".join(row) + "}", to=(0, py))
-
+            buf[base + px * 4 + 3] = int(a * 255.0 + 0.5)
+    img = png.photo(W, H, buf)
     _cache[key] = (img, pad)
     return img, pad
-
 
 def clear_cache():
     _cache.clear()

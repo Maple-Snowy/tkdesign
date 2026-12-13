@@ -23,7 +23,8 @@ FONTS = {
     "body-medium":  ("body-medium", "body"),
     "label-large":  ("label-large", "body_strong"),
     "title-small":  ("title-small", "body_strong"),
-    "title-medium": ("title-medium", "title"),
+    # 16dp in MD3; WinUI's nearest *size* is Body Large Strong, not Title (28)
+    "title-medium": ("title-medium", "body_large_strong"),
 }
 
 BUTTON_STYLE = {
@@ -276,11 +277,26 @@ class MDKit(object):
         w.place(x=x, y=y)
         return w
 
-    def dialog(self, app, title, body, actions):
-        return self.m.MDialog(app.container, self.theme, title, body=body,
-                              actions=actions, width=340, height=160,
-                              on_action=lambda a: (app.snack("dialog: " + a),
-                                                   app._close_dialog()))
+    def scrim(self, canvas, dismiss=None):
+        return self.m.surface.scrim(canvas, dismiss=dismiss)
+
+    def clear_scrim(self, canvas):
+        return self.m.surface.clear_scrim(canvas)
+
+    def dialog(self, app, title, body, actions, host=None):
+        # a canvas host lets the dialog carry a real shadow instead of the opaque
+        # margin that a Frame master forces on it
+        master = host if host is not None else app.container
+        d = self.m.MDialog(master, self.theme, title, body=body,
+                           actions=actions, width=340, height=160,
+                           on_action=lambda a: (app.snack("dialog: " + a),
+                                                app._close_dialog()))
+        # the panel shows its canvas through its rounded corners: over a dimmed
+        # page it has to use the dimmed surface, or the corners glare
+        frac = getattr(host, "_md_scrim_fraction", None) if host is not None else None
+        if frac:
+            d.set_backdrop(self.m.surface.dimmed(self.bg(), frac))
+        return d
 
     def snack(self, app, msg, action=None):
         if action:
@@ -290,8 +306,9 @@ class MDKit(object):
         else:
             self.m.snackbar(self.theme, msg)
 
-    def menu_flyout(self, items, on_select=None, width=170):
-        return _KitFlyout("md", self.m.MMenuFlyout(self.theme, items, width=width), on_select)
+    def menu_flyout(self, items, on_select=None, width=170, host=None):
+        return _KitFlyout("md", self.m.MMenuFlyout(self.theme, items, width=width,
+                                                   host=host), on_select)
 
     def _plain_label(self, c, x, y, text):
         return c.create_text(x, y, anchor="w", text=text,
@@ -479,7 +496,10 @@ class FDKit(object):
                              fill=self.crole("DividerStrokeColorDefault"))
 
     def tooltip(self, c, x, y, text):
-        return self._placeholder(c, x, y, "Tooltip", 220)
+        w = self.f.MTooltip(self.theme, text, c, x, y)
+        if hasattr(w, "place"):
+            w.place(x=x, y=y)
+        return w
 
     def hover_fill(self):
         return self.f.elevation.mix(self.bg(), self.c("title"), 0.08)
@@ -487,7 +507,7 @@ class FDKit(object):
     def chip(self, c, x, y, text, mode="assist", icon=None, selected=False):
         return self._placeholder(c, x, y, "Chip (%s)" % mode, 180)
 
-    def dialog(self, app, title, body, actions):
+    def dialog(self, app, title, body, actions, host=None):
         primary = actions[1] if len(actions) > 1 else "OK"
         secondary = actions[0] if len(actions) > 1 else None
         return self.f.ContentDialog(
@@ -521,23 +541,58 @@ class FDKit(object):
         return c.create_text(x, y, anchor="w", text=text,
                              font=self.font("body-medium"), fill=self.c("title"))
 
-    def _placeholder(self, c, x, y, name, w=220, h=56, caption=True):
-        box = self.c("container")
-        rect = c.create_rectangle(x, y, x + w, y + h, fill=box, outline="", dash=(4, 3))
-        if self.on_static:
-            self.on_static(c, rect, "alias", "container")
-        if caption:
-            c.create_text(x + w / 2.0, y + h / 2.0 - 7, anchor="c", text=name,
-                          font=self.font("body-medium"), fill=self.c("title"))
-            c.create_text(x + w / 2.0, y + h / 2.0 + 11, anchor="c",
-                          text="pending in this engine",
-                          font=self._fit_font("pending in this engine", w),
-                          fill=self.c("variant"))
-        else:
-            c.create_text(x + w / 2.0, y + h / 2.0 + 1, anchor="c", text=name,
+    def _placeholder(self, c, x, y, name, w=220, h=56, caption=True, alt=None):
+        """Say what WinUI uses instead of this control.
+
+        A dashed grey card reading "pending in this engine" made the Fluent
+        pages look half-built, and next to controls that do exist it read as a
+        bug. Naming the WinUI equivalent is the honest presentation and keeps
+        the page rhythm, because it occupies the same slot the control would.
+        """
+        alt = alt if alt is not None else self.ALT.get(name)
+        if alt is None and name.startswith("Chip ("):
+            alt = self.ALT.get("Chip")
+        if not caption:
+            # a small slot (icon button, FAB): keep the footprint, drop the prose
+            box = c.create_rectangle(x, y, x + w, y + h, outline=self.c("variant"),
+                                     dash=(3, 3))
+            if self.on_static:
+                self.on_static(c, box, "alias", "variant")
+            c.create_text(x + w / 2.0, y + h / 2.0, anchor="c", text=name,
                           font=self.font("label-small"), fill=self.c("variant"))
+            return None
+        t1 = c.create_text(x, y + 10, anchor="w", text=name,
+                           font=self.font("body-medium"), fill=self.c("title"))
+        if self.on_static:
+            self.on_static(c, t1, "alias", "title")
+        if alt:
+            t2 = c.create_text(x, y + 30, anchor="w", text="WinUI: " + alt,
+                               font=self.font("label-small"), fill=self.c("variant"))
+            if self.on_static:
+                self.on_static(c, t2, "alias", "variant")
         return None
 
+    # WinUI has no 1:1 equivalent for these; the value is what Windows uses.
+    ALT = {
+        "Icon": "a Button with an icon, or AppBarButton",
+        "Badge": "InfoBadge",
+        "FAB": "no equivalent - use an accent AppBarButton",
+        "Extended FAB": "no equivalent - use an accent Button",
+        "Segmented button": "SelectorBar / RadioButtons",
+        "ComboBox / Select": "ComboBox",
+        "Bottom sheet": "Flyout or ContentDialog",
+        "Tabs": "TabView / Pivot",
+        "Navigation bar": "NavigationView (Top)",
+        "Navigation rail": "NavigationView (Left)",
+        "Breadcrumbs": "BreadcrumbBar",
+        "List (two-line 72dp)": "ListView / ItemsView",
+        "Data table": "ListView with columns, or the DataGrid",
+        "Date picker": "CalendarDatePicker",
+        "Time picker": "TimePicker",
+        "Top app bar (centered)": "NavigationView header / CommandBar",
+        "Tooltip": "ToolTip",
+        "Chip": "ToggleButton (filter), or a Button",
+    }
     def _fit_font(self, text, w):
         import tkinter.font as tkfont
         for alias in ("label-small", "body-small"):

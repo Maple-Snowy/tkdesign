@@ -7,8 +7,8 @@ self-contained control set with no shared code between themes:
 
 | Package | Theme | Status |
 |---|---|---|
-| `tkmd/` | Material Design 3 (Google) | v0.5.3 - 31 components, spec-matched, official Material Symbols icons |
-| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.2 - 15 components, token-matched, official Fluent System Icons |
+| `tkmd/` | Material Design 3 (Google) | v0.6.0 - 31 components, spec-matched, true-alpha shapes/shadows, official Material Symbols icons |
+| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.2.0 - 15 components, token-matched, true-alpha shapes/shadows, official Fluent System Icons |
 | `demo/` | multi-page interactive demo app (MD3 + Fluent) | runs on `tkmd` + `tkfd` |
 
 The two theme packages intentionally share **no** components or internals: if a
@@ -37,6 +37,13 @@ CustomTkinter, nothing to install.
 - **No third-party deps** - standard library only, at build time and run time.
 - **Anti-aliased** - shapes are baked from a signed distance field, because the
   Tk canvas has no AA on X11; edges stay smooth from 6dp to 500dp.
+- **Real alpha** - every baked shape and shadow carries an alpha channel, so it
+  composites against what is actually underneath. A rounded control no longer
+  shows square corner patches, and a shadow is not a tinted rectangle.
+- **Shadows belong to the surface** - a widget that is placed on a canvas does
+  not reserve a shadow margin (a widget is its own window, so that margin could
+  only be an opaque square covering its neighbours); the canvas paints the
+  shadow underneath it instead (`tkmd/surface.py`).
 - **Real shadows** - the official two MD3 layers (key 30% + ambient 15%) from
   an `erf()` distance field, premultiplied per pixel, no square corners, no
   Pillow. Dark/black schemes draw no shadow - elevation is tonal there.
