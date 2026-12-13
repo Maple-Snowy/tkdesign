@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import tkinter as tk
 
-import mdtkinter as m
-from mdtkinter import elevation, raster
+import tkmd as m
+from tkmd import elevation, raster
 
 
 def bench(label, fn, n=20):
@@ -52,7 +52,7 @@ def main():
 
     print("")
     print("full demo build (light)")
-    import mdtkinter.demo as demo
+    import tkmd.demo as demo
     t0 = time.monotonic()
     demo.build(root, "light")
     root.update_idletasks()

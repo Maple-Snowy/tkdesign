@@ -4,7 +4,7 @@ import sys
 import tkinter as tk
 
 sys.path.insert(0, "/data/dsh/Material_Tkinter")
-import mdtkinter as m
+import tkmd as m
 
 
 def shot(scale, out):

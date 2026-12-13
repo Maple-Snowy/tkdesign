@@ -7,6 +7,5 @@ dist/
 .ptc-repl-*
 screenshots/
 
-# reference clones used only while matching the spec
-material-web/
-material-components-android/
+# reference clones (Google Material + Microsoft Fluent) used only while matching the specs
+reference/

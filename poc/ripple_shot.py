@@ -9,9 +9,9 @@ import time
 import tkinter as tk
 
 sys.path.insert(0, "/data/dsh/Material_Tkinter")
-import mdtkinter as m
-from mdtkinter.ripple import ripple
-from mdtkinter.tokens import FAM
+import tkmd as m
+from tkmd.ripple import ripple
+from tkmd.tokens import FAM
 
 root = tk.Tk()
 th = m.Theme(root, "light")

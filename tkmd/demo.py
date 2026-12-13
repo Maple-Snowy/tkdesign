@@ -1,13 +1,13 @@
-"""Runnable demo showing the full mdtkinter component set.
+"""Runnable demo showing the full tkmd component set.
 
 Layout is a strict two-column grid: every compact control sits on the same
 baseline with its label in a fixed left column, and every tall component gets a
 full-width block. Horizontal rule: LABEL_X=40, CTRL_X=250, right edge=780.
 
 Usage:
-    python3 -m mdtkinter                    # interactive
-    python3 -m mdtkinter --shot out.png     # render one frame + save (headless)
-    python3 -m mdtkinter --mode dark        # light | dark | black
+    python3 -m tkmd                       # interactive
+    python3 -m tkmd --shot out.png        # render one frame + save (headless)
+    python3 -m tkmd --mode dark           # light | dark | black
 """
 import tkinter as tk
 
@@ -63,7 +63,7 @@ def build(root, mode="light", scale=None):
     def vcenter(top, h, height=ROW_MIN):
         return top + (max(height, ROW_MIN) - h) / 2
 
-    MTopAppBar(c, th, "mdtkinter", width=CW, leading="\u2630",
+    MTopAppBar(c, th, "tkmd", width=CW, leading="\u2630",
                trailing=("\u2699", "\u22ee")).place(x=0, y=0)
 
     # ---------------- controls ----------------
@@ -217,7 +217,7 @@ def main():
     if "--scale" in sys.argv:
         scale = float(sys.argv[sys.argv.index("--scale") + 1])
     root = tk.Tk()
-    root.title("mdtkinter demo - " + mode)
+    root.title("tkmd demo - " + mode)
     build(root, mode, scale)
     if "--shot" in sys.argv:
         import subprocess

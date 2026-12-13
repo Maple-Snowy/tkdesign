@@ -195,8 +195,8 @@ def grab_x11(root, w, h, path="/tmp/_mdtk_grab.rgb"):
 def main():
     import tkinter as tk
 
-    import mdtkinter as mdtk
-    import mdtkinter.demo as demo
+    import tkmd as mdtk
+    import tkmd.demo as demo
 
     scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     mdtk.set_scale(scale)
@@ -204,7 +204,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     for mode in ("light", "dark", "black"):
         root = tk.Tk()
-        root.title("mdtkinter - " + mode)
+        root.title("tkmd - " + mode)
         th = demo.build(root, mode, scale)
         canvas = th.container
         width = int(canvas.cget("width"))

@@ -8,8 +8,8 @@ import time
 import tkinter as tk
 
 sys.path.insert(0, "/data/dsh/Material_Tkinter")
-import mdtkinter as m
-from mdtkinter.motion import EASE, DURATION
+import tkmd as m
+from tkmd.motion import EASE, DURATION
 
 root = tk.Tk()
 root.withdraw()

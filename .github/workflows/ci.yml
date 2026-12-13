@@ -24,9 +24,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Byte-compile
-        run: python -m compileall -q mdtkinter tools
+        run: python -m compileall -q tkmd demo tools
       - name: Import
-        run: python -c "import mdtkinter as m; print('version', m.__version__); print('exports', len(m.__all__))"
+        run: python -c "import tkmd as m; print('version', m.__version__); print('exports', len(m.__all__))"
       - name: Smoke (Linux)
         if: runner.os == 'Linux'
         run: |

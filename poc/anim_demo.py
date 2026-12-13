@@ -11,9 +11,9 @@ import subprocess
 import tkinter as tk
 
 sys.path.insert(0, "/data/dsh/Material_Tkinter")
-import mdtkinter as m
-from mdtkinter.motion import EASE
-from mdtkinter.tokens import FAM
+import tkmd as m
+from tkmd.motion import EASE
+from tkmd.tokens import FAM
 
 TF = [0.0, 0.25, 0.5, 0.75, 1.0]
 CW, CH = 780, 650
@@ -21,7 +21,7 @@ CW, CH = 780, 650
 
 def main():
     root = tk.Tk()
-    root.title("mdtkinter motion")
+    root.title("tkmd motion")
     th = m.Theme(root, "light")
     c = tk.Canvas(root, width=CW, height=CH, bg=th.c("background"), highlightthickness=0)
     c.pack()

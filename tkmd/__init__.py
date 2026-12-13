@@ -1,4 +1,8 @@
-"""mdtkinter - zero-dependency Material Design 3 theme + hand-drawn widgets for tkinter.
+"""tkmd - zero-dependency Material Design 3 (MD3) theme + hand-drawn widgets for tkinter.
+
+Part of the tkdesign project (home of the MD3 theme ``tkmd``; the Fluent
+theme ``tkfd`` will live alongside it as an independent package). The two
+theme packages share no code by design.
 
 Only the Python standard library is used. Rounded corners are canvas arcs;
 elevation is a real baked shadow (elevation.py) or a 1px outline + surface step;
