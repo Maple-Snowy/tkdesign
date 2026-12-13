@@ -1,5 +1,6 @@
 """MDatePicker - MD3 date picker (month title, weekday header, day grid, selected circle)."""
 import calendar
+import datetime
 from .._utils import oval
 from ..tokens import font
 from ._base import MW
@@ -54,6 +55,14 @@ class MDatePicker(MW):
                          fill=t.c("primary"), outline="")
                     self.create_text(cx, cy, text=str(day), font=font("body-medium"),
                                      fill=t.c("on_primary"))
+                elif (self.year, self.month, day) == (datetime.date.today().year,
+                                                      datetime.date.today().month,
+                                                      datetime.date.today().day):
+                    # today indicator: 1dp outline ring (official spec)
+                    oval(self, cx - 18, cy - 18, cx + 18, cy + 18,
+                         outline=t.c("outline"), width=1)
+                    self.create_text(cx, cy, text=str(day), font=font("body-medium"),
+                                     fill=t.c("on_surface"))
                 else:
                     self.create_text(cx, cy, text=str(day), font=font("body-medium"),
                                      fill=t.c("on_surface"))

@@ -31,12 +31,18 @@ class MTimePicker(MW):
     def _draw(self):
         t = self.theme
         s = self.W
-        oval(self, 2, 2, s - 2, s - 2, fill=t.c("surface_container_low"),
-             outline=t.c("outline"), width=2)
+        oval(self, 2, 2, s - 2, s - 2, outline=t.c("outline"), width=2)
         for h in range(1, 13):
             nx, ny = self._pt(h * 30, R - 34)
-            self.create_text(nx, ny, text=str(h), font=font("title-medium"),
-                             fill=t.c("on_surface"))
+            sel = (h % 12) == (self.hour % 12)
+            if sel:
+                # selected hour: primary circle (official 24dp)
+                oval(self, nx - 14, ny - 14, nx + 14, ny + 14, fill=t.c("primary"), outline="")
+                self.create_text(nx, ny, text=str(h), font=font("title-medium"),
+                                 fill=t.c("on_primary"))
+            else:
+                self.create_text(nx, ny, text=str(h), font=font("title-medium"),
+                                 fill=t.c("on_surface"))
         hx_, hy_ = self._pt((self.hour % 12) * 30 + self.minute * 0.5, R * 0.5)
         self.create_line(self.cx, self.cy, hx_, hy_, fill=t.c("primary"), width=4)
         mx_, my_ = self._pt(self.minute * 6, R * 0.75)

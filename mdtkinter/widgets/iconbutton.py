@@ -1,8 +1,8 @@
-"""MIconButton - MD3 icon button (40dp, icon 24, container variants, state layer)."""
-from .._utils import round_rect, hx, lerp, tohex
-from ..motion import Tween, DURATION, EASE
+"""MIconButton - MD3 icon button (40dp standard, icon 24, state layer)."""
+from .._utils import round_rect, hx, tohex
+from ..motion import Tween, DURATION, EASE, rgb_lerp
 from ..ripple import ripple
-from ..tokens import FAM
+from ..tokens import FAM, STATE
 from ._base import MW
 
 
@@ -16,13 +16,21 @@ class MIconButton(MW):
         self._amt = 0.0
         self._tw = Tween(self)
         super().__init__(master, theme, size, size, **kw)
-        self.bind("<Enter>", lambda e: self._go(0.08))
+        self.bind("<Enter>", lambda e: self._go(STATE["hover"]))
         self.bind("<Leave>", lambda e: self._go(0.0))
         self.bind("<ButtonPress-1>", self._press)
         self.bind("<ButtonRelease-1>", self._release)
 
     def _radius(self):
         return 12 if self.variant in ("filled", "tonal", "outlined") else self.W / 2
+
+    def _state_color(self):
+        t = self.theme
+        if self.variant == "filled":
+            return t.c("on_primary")
+        if self.variant == "tonal":
+            return t.c("on_secondary_container")
+        return t.c("on_surface")
 
     def _go(self, a):
         start = self._amt
@@ -34,9 +42,11 @@ class MIconButton(MW):
         self.redraw()
 
     def _press(self, e):
-        ripple(self, e.x, e.y, self.theme.c("on_surface_variant"), max_r=self.W)
+        self._set(STATE["pressed"])
+        ripple(self, e.x, e.y, self._state_color(), max_r=self.W)
 
     def _release(self, e):
+        self._go(STATE["hover"])
         if self.on_click:
             self.on_click()
 
@@ -52,12 +62,12 @@ class MIconButton(MW):
         else:
             fill, fg = None, t.c("on_surface_variant" if not self.selected else "primary")
         if self._amt > 0:
+            sc = self._state_color()
             if fill:
-                fill = tohex(lerp(hx(fill), hx(t.c("on_surface")), self._amt))
+                fill = tohex(rgb_lerp(hx(fill), hx(sc), self._amt))
             else:
-                base = t.c("surface")
-                fill = tohex(lerp(hx(base), hx(t.c("on_surface")), self._amt))
+                fill = tohex(rgb_lerp(hx(t.c("surface")), hx(sc), self._amt))
         out = t.c("outline") if v == "outlined" else None
         round_rect(self, 1, 1, self.W - 1, self.H - 1, self._radius(), fill=fill,
-                   outline=out, width=1)
+                   outline=out, width=1 if out else 0)
         self.create_text(self.W / 2, self.H / 2, text=self.glyph, font=(FAM, -22), fill=fg)

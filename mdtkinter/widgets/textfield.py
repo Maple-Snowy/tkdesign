@@ -60,7 +60,7 @@ class MTextField(MW):
             if not floated:
                 self.itemconfigure(win, state="hidden")
         round_rect(self, 1, 1, self.W - 1, self.H - 1, 4, outline=col,
-                   width=2 if self.focus else 1)
+                   width=3 if self.focus else 1)
         if self.label:
             if floated:
                 lw = self._label_w()

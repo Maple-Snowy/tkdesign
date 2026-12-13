@@ -21,7 +21,9 @@ class MBottomSheet(MW):
                    fill=t.c("surface_container_low"), bg=self.fill_bg())
         self.create_rectangle(1, 1 + TOP_R, self.W - 1, self.H - 1,
                               fill=t.c("surface_container_low"), outline="")
-        round_rect(self, self.W / 2 - 16, 16, self.W / 2 + 16, 20, 2, fill=t.c("outline_variant"))
+        from ..elevation import mix
+        round_rect(self, self.W / 2 - 16, 16, self.W / 2 + 16, 20, 2,
+                   fill=mix(t.c("surface_container_low"), t.c("on_surface_variant"), 0.4))
         self.create_text(24, 44, anchor="nw", text=self.title,
                          font=font("title-large"), fill=t.c("on_surface"))
         if self.body:

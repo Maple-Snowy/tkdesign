@@ -8,7 +8,7 @@ STROKE = 4
 
 
 class MCircularProgress(MW):
-    def __init__(self, master, theme, value=0.5, size=48, indeterminate=False, **kw):
+    def __init__(self, master, theme, value=0.5, size=40, indeterminate=False, **kw):
         self.value = value
         self.ind = indeterminate
         self.ang = 0
@@ -37,7 +37,7 @@ class MCircularProgress(MW):
 
     def _draw(self):
         t = self.theme
-        track = t.c("surface_container_high")
+        track = t.c("surface_container_highest")
         if self.ind:
             progress_ring(self, 0, 0, self.W, STROKE, self.ang, 100, t.c("primary"),
                           track=track)

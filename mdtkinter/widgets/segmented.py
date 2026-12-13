@@ -3,9 +3,10 @@
 40dp tall, 1dp outline, pill ends, vertical dividers between segments, selected
 segment = secondary_container + check icon + label.
 """
-from .._utils import round_rect
+from .._utils import round_rect, hx, tohex
 from ..ripple import ripple
 from ..tokens import font
+from ..motion import rgb_lerp
 from ._base import MW
 
 H = 40
@@ -17,11 +18,25 @@ class MSegmentedButton(MW):
         self.selected = selected
         self.on_select = on_select
         self.sw = width // max(1, len(labels))
+        self.hover = None
         super().__init__(master, theme, self.sw * len(labels), H, **kw)
         self.bind("<ButtonRelease-1>", self._click)
+        self.bind("<Motion>", self._motion)
+        self.bind("<Leave>", self._leave)
 
     def _radius(self):
         return H / 2
+
+    def _motion(self, e):
+        i = min(len(self.labels) - 1, max(0, int(e.x // self.sw)))
+        if i != self.hover:
+            self.hover = i
+            self.redraw()
+
+    def _leave(self, e):
+        if self.hover is not None:
+            self.hover = None
+            self.redraw()
 
     def _click(self, e):
         i = min(len(self.labels) - 1, max(0, int(e.x // self.sw)))
@@ -53,6 +68,10 @@ class MSegmentedButton(MW):
             if i == self.selected:
                 self._seg_fill(i * self.sw, (i + 1) * self.sw, i == 0, i == n - 1,
                                t.c("secondary_container"))
+            elif i == self.hover:
+                # unselected hover: 8% state layer (official)
+                fill = tohex(rgb_lerp(hx(t.c("surface")), hx(t.c("on_surface")), 0.08))
+                self._seg_fill(i * self.sw, (i + 1) * self.sw, i == 0, i == n - 1, fill)
         round_rect(self, 0.5, 0.5, self.W - 0.5, H - 0.5, H / 2,
                    outline=t.c("outline"), width=1)
         for i in range(1, n):

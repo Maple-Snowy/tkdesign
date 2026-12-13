@@ -17,9 +17,11 @@ CustomTkinter, nothing to install.
 - **No third-party deps** - standard library only, at build time and run time.
 - **Anti-aliased** - shapes are baked from a signed distance field, because the
   Tk canvas has no AA on X11; edges stay smooth from 6dp to 500dp.
-- **Real shadows** - elevation 0-5 from an `erf()` distance field, premultiplied
-  per pixel, no square corners, no Pillow.
-- **Full token system** - 34 colour roles, 15 type roles, 6 shape steps, 5 durations.
+- **Real shadows** - the official two MD3 layers (key 30% + ambient 15%) from
+  an `erf()` distance field, premultiplied per pixel, no square corners, no
+  Pillow. Dark/black schemes draw no shadow - elevation is tonal there.
+- **Full token system** - 34 colour roles, 15 type roles, 9 shape steps, the full
+  16-step duration scale, 3px/2dp focus indicator, state-layer opacities.
 - **Three schemes** - light `#FEF7FF` (never pure white), dark `#141218` (never
   pure black) and true black `#000000` for OLED panels.
 - **Motion** - real cubic-bezier solving, a tween engine, and ripple feedback.
@@ -52,8 +54,8 @@ Measured with `python tools/bench.py` on a 2020-class CPU:
 | rounded shape, 52x32 | 0.12 ms |
 | rounded shape, 540x76 | 2.35 ms |
 | same shape again (cache hit) | 0.00 ms |
-| shadow, level 3 (240x140) | 7.9 ms |
-| full 40-widget demo, first paint | 0.54 s |
+| shadow, level 3 (540x76) | 148 ms |
+| full 40-widget demo, first paint | 1.16 s |
 
 Shapes and shadows are baked once and cached per (size, radius, colour, level),
 so animation frames only re-create canvas items, never pixels. The demo figure
@@ -85,7 +87,7 @@ mdtkinter/
     |-- switch.py       # MSwitch          52x32, thumb 16->24
     |-- checkbox.py     # MCheckbox        18dp, radius 2
     |-- radio.py        # MRadio           20 ring / 10 dot
-    |-- slider.py       # MSlider          track 4, thumb 20, handle 8
+    |-- slider.py       # MSlider          track 4, handle 16/44
     |-- progress.py     # MProgress        linear 4dp
     |-- circular.py     # MCircularProgress stroke 4
     |-- textfield.py    # MTextField       56dp, floating label
@@ -93,15 +95,15 @@ mdtkinter/
     |-- searchbar.py    # MSearchBar       56dp, radius 28
     |-- topappbar.py    # MTopAppBar       64dp, title-large
     |-- tabs.py         # MTabs            48dp, 3dp indicator
-    |-- menu.py         # MMenu            radius 4, item 40, elev 2
+    |-- menu.py         # MMenu            radius 4, item 48, elev 2
     |-- dialog.py       # MDialog          radius 28, elev 3
     |-- bottomsheet.py  # MBottomSheet     radius 28 top, elev 1
     |-- tooltip.py      # MTooltip         inverse-surface, radius 4
     |-- snackbar.py     # snackbar()       slide in/out, elev 3
-    |-- navigationbar.py# MNavigationBar  80dp, pill 64x32
-    |-- navrail.py      # MNavigationRail 80dp wide, pill 56x32
+    |-- navigationbar.py# MNavigationBar  64dp, pill 64x32, elev 2
+    |-- navrail.py      # MNavigationRail 80dp wide, item 88, pill 32x40
     |-- list.py         # MList            56 / 72 dp rows
-    |-- datatable.py    # MDataTable       row 56, header label-medium
+    |-- datatable.py    # MDataTable       row 52, header title-small
     |-- breadcrumbs.py  # MBreadcrumbs     48dp, chevron
     |-- datepicker.py   # MDatePicker      month grid, selected circle
     |-- timepicker.py   # MTimePicker      clock face + AM/PM
@@ -184,6 +186,8 @@ canvas background and leaves a halo.
 
 Tk canvas items have no alpha channel, so shadows are **baked into a PhotoImage**
 in `elevation.py`: signed distance field of the rounded rect, an `erf()` soft edge
+per light layer - the official MD3 pair, key light 30% and ambient light 15%
+(level parameters from the material-web elevation tokens, scaled by device scale)
 (the same falloff a gaussian blur gives, but O(1) per pixel), premultiplied against
 the known surface colour. Built once per (size, radius, level, surface) and cached.
 
@@ -202,8 +206,8 @@ card = MCard(c, th, 360, 120, level="elevated")   # elevation 1
 dlg  = MDialog(c, th, "Confirm")                  # elevation 3 by default
 ```
 
-On dark surfaces the shadow is invisible (black on near-black) - that matches
-MD3, where dark elevation is carried by the surface-container tiers instead.
+On dark and black surfaces **no shadow is drawn at all** - that matches MD3,
+where dark elevation is carried by the surface-container tiers instead.
 ## Quick start
 
 ```python

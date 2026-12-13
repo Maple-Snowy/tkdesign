@@ -42,20 +42,41 @@ class _ScaledEvent(object):
 
 
 class MW(tk.Canvas):
-    def __init__(self, master, theme, w, h, elevation=0, scale=None, **kw):
+    def __init__(self, master, theme, w, h, elevation=0, pad_level=None, scale=None, **kw):
         self.s = float(scale if scale is not None else tokens.SCALE)
         self.elevation = elevation
-        self._pad = int(round(pad_for(elevation) * self.s)) if elevation else 0
-        self._ox = self._oy = self._pad
+        # pad_level reserves shadow canvas margin up front (e.g. a button that
+        # lifts to level 1 on hover) so a runtime elevation change never
+        # resizes the canvas or shifts the component.
+        self._pad_level = pad_level if pad_level is not None else elevation
+        self.theme = theme
+        self.W = w
+        self.H = h
         self._shadow = None
+        self._sync_pad()
         super().__init__(master,
                          width=int(round(w * self.s)) + 2 * self._pad,
                          height=int(round(h * self.s)) + 2 * self._pad,
                          bg=theme.c(theme.bg_token), highlightthickness=0, **kw)
-        self.theme = theme
-        self.W = w
-        self.H = h
         theme.register(self)
+        self.redraw()
+
+    def _sync_pad(self):
+        """Shadow margin. Dark schemes carry elevation tonally, not as shadow."""
+        if self._pad_level and not self.theme.dark():
+            self._pad = int(round(pad_for(self._pad_level) * self.s))
+        else:
+            self._pad = 0
+        self._ox = self._oy = self._pad
+
+    def set_elevation(self, level):
+        """Change the rendered elevation at runtime (e.g. hover lift)."""
+        self.elevation = level
+        if level > self._pad_level:
+            self._pad_level = level
+            self._sync_pad()
+            self.configure(width=int(round(self.W * self.s)) + 2 * self._pad,
+                           height=int(round(self.H * self.s)) + 2 * self._pad)
         self.redraw()
 
     # ---- coordinate helpers -------------------------------------------------
@@ -115,17 +136,20 @@ class MW(tk.Canvas):
 
     # ---- rendering ---------------------------------------------------------
     def _shadow_image(self):
-        if not self.elevation:
+        if not self.elevation or self.theme.dark():
             return None
         img, _pad = _build_shadow(int(round(self.W * self.s)), int(round(self.H * self.s)),
                                   self._radius() * self.s, self.elevation,
-                                  self.theme.c(self.theme.bg_token), pad=self._pad)
+                                  self.theme.c(self.theme.bg_token),
+                                  pad=self._pad, s=self.s)
         return img
 
     def fill_bg(self):
-        """Background colour to blend a shape rim against."""
+        """Background colour to blend a shape rim against (shadow at boundary)."""
         bg = self.theme.c(self.theme.bg_token)
-        return edge_bg(self.elevation, bg) if self.elevation else bg
+        if self.elevation and not self.theme.dark():
+            return edge_bg(self.elevation, bg)
+        return bg
 
     def _radius(self):
         return 4
@@ -142,7 +166,10 @@ class MW(tk.Canvas):
         self._draw()
 
     def _theme_changed(self):
-        self.configure(bg=self.theme.c(self.theme.bg_token))
+        self._sync_pad()
+        self.configure(bg=self.theme.c(self.theme.bg_token),
+                       width=int(round(self.W * self.s)) + 2 * self._pad,
+                       height=int(round(self.H * self.s)) + 2 * self._pad)
         self.redraw()
 
     def _draw(self):

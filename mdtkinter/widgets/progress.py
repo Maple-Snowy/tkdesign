@@ -1,4 +1,4 @@
-"""MProgress - MD3 linear progress (track 4dp surface-container-high, indicator primary)."""
+"""MProgress - MD3 linear progress (track 4dp surface-container-highest, indicator primary)."""
 import tkinter as tk
 
 from .._utils import round_rect
@@ -39,7 +39,7 @@ class MProgress(MW):
 
     def _draw(self):
         t = self.theme
-        round_rect(self, 0, 0, self.W, 4, 2, fill=t.c("surface_container_high"))
+        round_rect(self, 0, 0, self.W, 4, 2, fill=t.c("surface_container_highest"))
         if self.ind:
             s = self.off * self.W
             e = min(s + self.W * 0.4, self.W)

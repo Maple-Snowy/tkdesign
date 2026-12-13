@@ -57,7 +57,7 @@ class MList(MW):
                          bg=t.c("secondary_container"))
                 self.create_text(x + 20, cy, text=icon, font=("DejaVu Sans", -22),
                                  fill=t.c("on_surface_variant"))
-                x += 56
+                x += 40
             if secondary:
                 self.create_text(x, cy - 11, anchor="w", text=title, font=font("body-large"),
                                  fill=t.c("on_surface"))
@@ -67,5 +67,5 @@ class MList(MW):
                 self.create_text(x, cy, anchor="w", text=title, font=font("body-large"),
                                  fill=t.c("on_surface"))
             if i != len(self.items) - 1:
-                self.create_line((72 if icon else 16), y0 + self.ih, self.W - 16, y0 + self.ih,
-                                 fill=t.c("outline_variant"), width=1)
+                self.create_line((56 if icon else 16), y0 + self.ih, self.W - 16, y0 + self.ih,
+                                 fill=t.c("outline"), width=1)

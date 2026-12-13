@@ -8,42 +8,72 @@ writes, so a shadow can be baked:
      produce, but O(1) per pixel instead of a convolution pass
   3. premultiplied against the known background colour (no alpha needed)
 
-Built once per (size, radius, level, surface colour) and cached, so the cost is
-paid at creation / theme switch, never per frame. Measured: ~16ms at level 1,
-~28ms at level 5, on a 2020-class CPU.
+Official MD3 shadow (md.sys.elevation, material-web _elevation.scss):
+two box-shadow layers per level.
+  key     - directional, opacity 30%
+  ambient - diffuse,    opacity 15%
+with the exact y/blur/spread values below (px at 1x, scaled by SCALE).
+In the dark scheme MD3 expresses elevation with tonal surface containers
+instead of shadows, so the renderer returns no shadow there.
+
+Built once per (size, radius, level, surface colour, scale) and cached, so
+the cost is paid at creation / theme switch, never per frame.
 """
 import math
 import tkinter as tk
 
-# MD3 elevation levels -> (gaussian sigma, key-light y offset, peak opacity)
-# (blur sigma, key-light y offset, peak opacity). MD3 shadows are much tighter
-# than a wide halo: elevation 3 is roughly a 5px blur at ~15% black, which is why
-# sigma stays small here - a big sigma reads as a grey box around the component.
+# level -> ((key dy, key blur, key spread, key opacity),
+#           (amb dy, amb blur, amb spread, amb opacity))
+# Blur is the CSS blur radius; the gaussian sigma used by the erf model is
+# blur / 2. All values are px at 1x scale.
 LEVELS = {
-    0: (0.0, 0.0, 0.0),
-    1: (2.5, 0.5, 0.11),
-    2: (3.5, 1.0, 0.13),
-    3: (4.5, 1.5, 0.15),
-    4: (6.0, 2.5, 0.16),
-    5: (7.5, 3.5, 0.17),
+    0: None,
+    1: ((1, 2, 0, 0.30), (1, 3, 1, 0.15)),
+    2: ((1, 2, 0, 0.30), (2, 6, 2, 0.15)),
+    3: ((1, 3, 0, 0.30), (4, 8, 3, 0.15)),
+    4: ((2, 3, 0, 0.30), (6, 10, 4, 0.15)),
+    5: ((4, 4, 0, 0.30), (8, 12, 6, 0.15)),
 }
 
 _ERF = [math.erf((i - 256) / 64.0) for i in range(513)]
 _MIX_N = 256
+_T_MAX = 4.0   # erf table spans t in [-4, 4] (t = distance / (sigma*sqrt2))
+_REACH = 4.0 * math.sqrt(2.0)   # distance in sigma units where alpha ~ 0
 _cache = {}
 
 
-def edge_bg(level, surface_hex):
-    """Colour behind a shape's own edge: surface composited with the shadow.
+def _layer_alpha(d, sigma, spread, opacity):
+    """Alpha of one shadow layer at pixel distance d from the shape edge.
 
-    At the shape boundary the shadow reaches half of its peak opacity, so a
-    shape's anti-aliased rim must blend toward that, not toward the bare
-    surface - otherwise the rim reads as a dotted light halo.
+    d is the signed distance of the pixel from the *original* shape
+    (negative inside). A layer with spread s is the shape grown outward by s,
+    so its own sdf is d + s.
     """
-    sigma, dy, opacity = LEVELS.get(level, LEVELS[0])
-    if opacity <= 0:
+    t = (d + spread) / (sigma * math.sqrt(2.0))
+    if t <= -_T_MAX:
+        return opacity
+    if t >= _T_MAX:
+        return 0.0
+    return 0.5 * (1.0 - _ERF[int((t + _T_MAX) * 64.0)]) * opacity
+
+
+def edge_bg(level, surface_hex):
+    """Colour a shape rim blends against: surface composited with the shadow
+
+    that sits exactly at the shape boundary. With the official key shadow the
+    boundary already carries ~15% black (half of its 30% peak), so blending
+    the anti-aliased rim against the bare surface would read as a light halo.
+    """
+    L = LEVELS.get(level)
+    if not L:
         return surface_hex
-    return mix(surface_hex, "#000000", 0.5 * opacity)
+    a = 0.0
+    for dy, blur, spread, opacity in L:
+        sigma = blur / 2.0
+        a = a + _layer_alpha(0.0, sigma, spread, opacity) * (1.0 - a)
+    if a <= 0.004:
+        return surface_hex
+    return mix(surface_hex, "#000000", a)
 
 
 def mix(a_hex, b_hex, t):
@@ -51,17 +81,16 @@ def mix(a_hex, b_hex, t):
     return "#%02x%02x%02x" % tuple(int(a[i] + (b[i] - a[i]) * t + 0.5) for i in range(3))
 
 
-# The erf falloff reaches zero at 4 sigma of the *scaled* distance, i.e. about
-# 5.7 sigma in pixel units, so the canvas margin must cover that or the shadow
-# gets clipped into a visible rectangle.
-PAD_FACTOR = 5.7
-
-
 def pad_for(level):
-    sigma = LEVELS.get(level, (0, 0, 0))[0]
-    if sigma <= 0:
+    """Canvas margin (dp at 1x) that fully contains the shadow at `level`."""
+    L = LEVELS.get(level)
+    if not L:
         return 0
-    return int(math.ceil(sigma * PAD_FACTOR)) + 1
+    pad = 0
+    for dy, blur, spread, opacity in L:
+        reach = spread + _REACH * (blur / 2.0) + abs(dy)
+        pad = max(pad, reach)
+    return int(math.ceil(pad)) + 1
 
 
 def _sdf(x, y, w, h, r):
@@ -113,18 +142,29 @@ def _extent(w, h, r, y, k):
     return inset - k, (w2 - inset) - k
 
 
-def build(w, h, radius, level, bg_hex, pad=None):
-    """Return (PhotoImage, pad) for a w x h rounded box at the given level."""
+def build(w, h, radius, level, bg_hex, pad=None, s=1.0):
+    """Return (PhotoImage, pad) for a w x h rounded box at the given level.
+
+    w/h/radius are device px; s is the device scale so the level parameters
+    (authored in dp) grow with the rest of the widget.
+    """
     _check_interp()
-    sigma, dy, opacity = LEVELS.get(level, LEVELS[0])
-    if sigma <= 0:
+    L = LEVELS.get(level, None)
+    if not L:
         return None, 0
     if pad is None:
-        pad = pad_for(level)
-    key = (w, h, radius, level, bg_hex, pad)
+        pad = int(math.ceil(pad_for(level) * s)) + 1
+    key = (w, h, radius, level, bg_hex, pad, s)
     hit = _cache.get(key)
     if hit is not None:
         return hit
+    # scale the dp level parameters to device px
+    layers = []
+    for dy, blur, spread, opacity in L:
+        sigma = blur / 2.0 * s
+        if sigma <= 0:
+            continue
+        layers.append((dy * s, sigma, spread * s, opacity))
     W, H = w + 2 * pad, h + 2 * pad
     bg = _rgb(bg_hex)
     mix = []
@@ -132,38 +172,61 @@ def build(w, h, radius, level, bg_hex, pad=None):
         a = i / (_MIX_N - 1)
         mix.append("#%02x%02x%02x" % tuple(int(bg[k] * (1.0 - a)) for k in range(3)))
     bg_flat = bg_hex
-    inv = 1.0 / (sigma * math.sqrt(2.0))
-
-    # alpha is flat to within half an LSB beyond 2 sigma, so those regions are
-    # filled from constants and only the 4-sigma transition band is evaluated
-    band = 3.0 * sigma
-    core_a = 0.5 * (1.0 + math.erf(3.0 / math.sqrt(2.0))) * opacity
-    core_col = mix[int(core_a * (_MIX_N - 1))]
+    # per-layer row geometry: transition band and constant core, in shape coords
+    band = [(_REACH * sigma + spread) for _, sigma, spread, _ in layers]
+    # composite alpha where every layer is already at full strength
+    core_a = 1.0
+    for _, _, _, opacity in layers:
+        core_a *= (1.0 - opacity)
+    core_a = 1.0 - core_a
+    core_col = mix[int(core_a * (_MIX_N - 1))] if core_a > 0.004 else bg_flat
     img = tk.PhotoImage(width=W, height=H)
+    sqrt2 = math.sqrt(2.0)
     for py in range(H):
         yy_local = py + 0.5 - pad
-        core = _extent(w, h, radius, yy_local, -band)
-        outer = _extent(w, h, radius, yy_local, band)
-        if outer is None:
+        # union of active extents / intersection of constant cores over layers
+        lo_x, hi_x = None, None
+        core = None
+        for (dy, sigma, spread, opacity), b in zip(layers, band):
+            outer = _extent(w, h, radius, yy_local, b)
+            if outer is not None:
+                if lo_x is None or outer[0] < lo_x:
+                    lo_x = outer[0]
+                if hi_x is None or outer[1] > hi_x:
+                    hi_x = outer[1]
+            cr = _extent(w, h, radius, yy_local, -(b + abs(dy)))
+            if cr is None:
+                core = None
+            elif core is None:
+                core = cr
+            else:
+                core = (max(core[0], cr[0]), min(core[1], cr[1]))
+        if hi_x is None:
             img.put("{" + " ".join([bg_flat] * W) + "}", to=(0, py))
             continue
-        # extents come back in shape coordinates; the image is offset by pad
-        lo = int(math.floor(outer[0] + pad)) - 1
-        hi = int(math.ceil(outer[1] + pad)) + 1
+        if core is not None and core[0] > core[1]:
+            core = None
+        lo = int(math.floor(lo_x + pad)) - 1
+        hi = int(math.ceil(hi_x + pad)) + 1
         lo = 0 if lo < 0 else lo
         hi = W - 1 if hi > W - 1 else hi
         row = [bg_flat] * lo
         for px in range(lo, hi + 1):
-            if core is not None and core[0] <= px + 0.5 - pad <= core[1]:
+            x = px + 0.5 - pad
+            if core is not None and core[0] <= x <= core[1]:
                 row.append(core_col)
                 continue
-            t = _sdf(px + 0.5 - pad, py + 0.5 - pad - dy, w, h, radius) * inv
-            if t <= -4.0:
-                a = opacity
-            elif t >= 4.0:
-                a = 0.0
-            else:
-                a = 0.5 * (1.0 - _ERF[int((t + 4.0) * 64.0)]) * opacity
+            a = 0.0
+            for dy, sigma, spread, opacity in layers:
+                d = _sdf(x, py + 0.5 - pad - dy, w, h, radius)
+                t = (d + spread) / (sigma * sqrt2)
+                if t <= -_T_MAX:
+                    al = opacity
+                elif t >= _T_MAX:
+                    al = 0.0
+                else:
+                    al = 0.5 * (1.0 - _ERF[int((t + _T_MAX) * 64.0)]) * opacity
+                a = a + al * (1.0 - a)
             row.append(mix[int(a * (_MIX_N - 1))] if a >= 0.004 else bg_flat)
         row.extend([bg_flat] * (W - len(row)))
         img.put("{" + " ".join(row) + "}", to=(0, py))

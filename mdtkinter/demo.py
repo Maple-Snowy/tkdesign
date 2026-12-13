@@ -67,10 +67,10 @@ def build(root, mode="light", scale=None):
                trailing=("\u2699", "\u22ee")).place(x=0, y=0)
 
     # ---------------- controls ----------------
-    t = row("Buttons", 96)
+    t = row("Buttons", 128)
     for i, v in enumerate(["filled", "tonal", "outlined", "text"]):
         MButton(c, th, v.capitalize(), variant=v).place(x=XC + i * 132, y=t)
-    MButton(c, th, "Disabled", variant="filled", disabled=True).place(x=XC, y=t + 52)
+    MButton(c, th, "Disabled", variant="filled", disabled=True).place(x=XC, y=t + 64)
 
     t = row("Icon buttons")
     for i, v in enumerate(["standard", "filled", "tonal", "outlined"]):
@@ -81,26 +81,26 @@ def build(root, mode="light", scale=None):
     t = row("Segmented")
     MSegmentedButton(c, th, ["Day", "Week", "Month"], width=420, selected=1).place(x=XC, y=vcenter(t, 40))
 
-    t = row("FAB")
+    t = row("FAB", 130)
     MFab(c, th, "+").place(x=XC, y=t + 2)
     MExtendedFab(c, th, "Compose", "\u270e").place(x=XC + 76, y=t + 2)
 
-    t = row("Chips", 40)
+    t = row("Chips", 60)
     MChip(c, th, "Assist", mode="assist", icon="\u2605").place(x=XC, y=t + 4)
     MChip(c, th, "Filter", selected=True, mode="filter").place(x=XC + 140, y=t + 4)
     MChip(c, th, "Input", mode="input").place(x=XC + 264, y=t + 4)
     MChip(c, th, "Suggestion", mode="suggestion").place(x=XC + 384, y=t + 4)
 
-    t = row("Text field", 140)
+    t = row("Text field", 220)
     MTextField(c, th, label="Name", width=250).place(x=XC, y=t)
     MTextField(c, th, label="Email", value="user@example.com", width=250).place(x=XC + 270, y=t)
-    MSearchBar(c, th, "Search components", width=520).place(x=XC, y=t + 62)
+    MSearchBar(c, th, "Search components", width=520).place(x=XC, y=t + 72)
 
     t = row("Select", 56)
     MSelect(c, th, "Fruit", ["Apple", "Banana", "Cherry"], value="Cherry", width=280).place(x=XC, y=t)
 
     t = row("Slider")
-    MSlider(c, th, 0.6, show_value=True, width=420).place(x=XC, y=vcenter(t, 44))
+    MSlider(c, th, 0.6, show_value=True, width=420).place(x=XC, y=vcenter(t, 48))
 
     t = row("Progress")
     MProgress(c, th, 0.6, width=300).place(x=XC, y=t + 22)
@@ -108,16 +108,16 @@ def build(root, mode="light", scale=None):
     MCircularProgress(c, th, indeterminate=True, size=40).place(x=XC + 376, y=vcenter(t, 40))
 
     t = row("Switch")
-    MSwitch(c, th, True).place(x=XC, y=vcenter(t, 32))
-    MSwitch(c, th, False).place(x=XC + 72, y=vcenter(t, 32))
+    MSwitch(c, th, True).place(x=XC, y=vcenter(t, 44))
+    MSwitch(c, th, False).place(x=XC + 72, y=vcenter(t, 44))
 
     t = row("Checkbox")
-    MCheckbox(c, th, True).place(x=XC, y=vcenter(t, 18))
-    MCheckbox(c, th, False).place(x=XC + 44, y=vcenter(t, 18))
+    MCheckbox(c, th, True).place(x=XC, y=vcenter(t, 48))
+    MCheckbox(c, th, False).place(x=XC + 44, y=vcenter(t, 48))
 
     t = row("Radio")
-    MRadio(c, th, True).place(x=XC, y=vcenter(t, 20))
-    MRadio(c, th, False).place(x=XC + 44, y=vcenter(t, 20))
+    MRadio(c, th, True).place(x=XC, y=vcenter(t, 48))
+    MRadio(c, th, False).place(x=XC + 44, y=vcenter(t, 48))
 
     t = row("Divider")
     MDivider(c, th, width=540).place(x=XC, y=vcenter(t, 1))
@@ -135,15 +135,15 @@ def build(root, mode="light", scale=None):
     MTabs(c, th, ["Overview", "Details", "Activity"], width=540).place(x=XC, y=y)
     y += 48 + ROW_GAP
 
-    block("Navigation bar", "80dp, active pill 64x32")
+    block("Navigation bar", "64dp, surface-container, elevation 2")
     MNavigationBar(c, th, [("Home", "\u2302"), ("Library", "\u25a1"), ("You", "\u263a")],
                    width=540, active=0).place(x=XC, y=y)
-    y += 80 + BLOCK_GAP
+    y += 112 + BLOCK_GAP
 
-    block("Navigation rail", "80dp wide, pill 56x32")
+    block("Navigation rail", "80dp wide, item 88dp, pill 32x40, elevation 2")
     MNavigationRail(c, th, [("Home", "\u2302"), ("Search", "\u2315"), ("You", "\u263a")],
                     active=0).place(x=X0, y=y)
-    y += 256 + BLOCK_GAP
+    y += 400 + BLOCK_GAP
 
     block("Breadcrumbs", "48dp, chevron separators")
     MBreadcrumbs(c, th, ["Home", "Library", "Components", "Material"],
@@ -159,7 +159,7 @@ def build(root, mode="light", scale=None):
     ce.text(20, 14, "Elevated card", role="title-medium")
     ce.text(20, 42, "surface_container_low + elevation 1", role="body-medium",
             color=muted)
-    y += 76 + 24 + 76 + BLOCK_GAP
+    y += 76 + 24 + 98 + BLOCK_GAP
 
     block("List", "two-line 72dp, selected = secondary-container")
     MList(c, th, [("Inbox", "Primary mail", "\u2709"), ("Starred", "3 items", "\u2605"),
@@ -167,26 +167,26 @@ def build(root, mode="light", scale=None):
           selected=0).place(x=XC, y=y)
     y += 216 + BLOCK_GAP
 
-    block("Data table", "row 56dp, header label-medium")
+    block("Data table", "row 52dp, header title-small")
     MDataTable(c, th, ["Name", "Qty", "Price", "Total"],
                [["Alpha", "2", "1.00", "2.00"], ["Beta", "5", "3.25", "16.25"],
                 ["Gamma", "1", "9.99", "9.99"]], width=540).place(x=XC, y=y)
     y += 224 + BLOCK_GAP
 
-    block("Menu", "radius 4, item 40dp, elevation 2")
+    block("Menu", "radius 4, item 48dp, surface-container, elevation 2")
     MMenu(c, th, ["New file", "Open", "Save", "Share", "Delete"], width=220,
           selected=2).place(x=XC, y=y)
-    y += 200 + BLOCK_GAP
+    y += 292 + BLOCK_GAP
 
     block("Dialog", "radius 28, elevation 3, actions bottom-right")
     MDialog(c, th, "Confirm", body="Delete this item?", actions=("Cancel", "Delete"),
             width=340, height=160).place(x=XC, y=y)
-    y += 160 + BLOCK_GAP
+    y += 228 + BLOCK_GAP
 
     block("Bottom sheet", "radius 28 top, grab handle, elevation 1")
     MBottomSheet(c, th, "Bottom sheet", body="Drag handle + 28dp top corner.",
                  width=380, height=180).place(x=XC, y=y)
-    y += 180 + BLOCK_GAP
+    y += 206 + BLOCK_GAP
 
     block("Date picker", "day cell 40dp, selected = filled primary circle")
     MDatePicker(c, th, 2026, 12, 12, width=300).place(x=XC, y=y)
@@ -197,10 +197,10 @@ def build(root, mode="light", scale=None):
     y += 200 + 44 + BLOCK_GAP
 
     t = row("Theme")
-    MButton(c, th, "Cycle theme", variant="tonal", on_click=lambda: th.toggle()).place(x=XC, y=vcenter(t, 40))
+    MButton(c, th, "Cycle theme", variant="tonal", on_click=lambda: th.toggle()).place(x=XC, y=t)
     MButton(c, th, "Snackbar", variant="outlined",
             on_click=lambda: snackbar(th, "This is a snackbar", action="Undo",
-                                      on_action=lambda: snackbar(th, "Undone"))).place(x=XC + 140, y=vcenter(t, 40))
+                                      on_action=lambda: snackbar(th, "Undone"))).place(x=XC + 160, y=t)
 
     total = y + 72
     c.configure(height=int(total * s))

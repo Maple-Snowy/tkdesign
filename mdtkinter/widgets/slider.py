@@ -1,9 +1,16 @@
-"""MSlider - MD3 slider (track 4dp, thumb 20dp, handle 8dp, draggable)."""
+"""MSlider - MD3 slider (track 4dp, handle 16dp at rest, 44dp while dragging).
+
+Inactive track = surface-container-highest, active track = primary. The value
+label shows while dragging or when show_value is set.
+"""
 from .._utils import round_rect, oval
+from ..motion import Tween, DURATION, EASE, lerp
 from ..tokens import font
 from ._base import MW
 
-THUMB, HANDLE = 20, 8
+HANDLE = 16          # resting
+HANDLE_DRAG = 44     # while dragging (official active-handle)
+H = 48
 
 
 class MSlider(MW):
@@ -14,12 +21,35 @@ class MSlider(MW):
         self.max = maximum
         self.show_value = show_value
         self.on_change = on_change
-        super().__init__(master, theme, width, 44 if show_value else 32, **kw)
-        self.bind("<Button-1>", lambda e: self._set(e.x))
-        self.bind("<B1-Motion>", lambda e: self._set(e.x))
+        self._hr = HANDLE
+        self._drag = False
+        self._tw = Tween(self)
+        super().__init__(master, theme, width, H, **kw)
+        self.bind("<Button-1>", self._press)
+        self.bind("<B1-Motion>", self._set)
+        self.bind("<ButtonRelease-1>", self._release)
 
-    def _set(self, x):
-        frac = max(0.0, min(1.0, x / (self.W - 2)))
+    def _press(self, e):
+        self._drag = True
+        start = self._hr
+        self._tw.start(lambda p: self._set_hr(lerp(start, HANDLE_DRAG, p)),
+                       DURATION["short2"], EASE["standard_decelerate"])
+        self._set(e)
+
+    def _release(self, e):
+        self._drag = False
+        start = self._hr
+        self._tw.start(lambda p: self._set_hr(lerp(start, HANDLE, p)),
+                       DURATION["short3"], EASE["standard"])
+        self.redraw()
+
+    def _set_hr(self, r):
+        self._hr = r
+        self.redraw()
+
+    def _set(self, e):
+        x = e.x
+        frac = max(0.0, min(1.0, (x - HANDLE_DRAG / 2) / (self.W - HANDLE_DRAG)))
         self.value = self.min + (self.max - self.min) * frac
         self.redraw()
         if self.on_change:
@@ -27,16 +57,15 @@ class MSlider(MW):
 
     def _draw(self):
         t = self.theme
-        y = (self.H - 12) if self.show_value else (self.H / 2)
+        y = self.H / 2
         frac = (self.value - self.min) / (self.max - self.min) if self.max != self.min else 0
         tx = frac * (self.W - 2)
-        round_rect(self, 1, y - 2, self.W - 1, y + 2, 2, fill=t.c("surface_container_high"))
+        round_rect(self, 1, y - 2, self.W - 1, y + 2, 2, fill=t.c("surface_container_highest"))
         if tx > 2:
             round_rect(self, 1, y - 2, tx, y + 2, 2, fill=t.c("primary"))
-        oval(self, tx - THUMB / 2, y - THUMB / 2, tx + THUMB / 2, y + THUMB / 2,
-             fill=t.c("primary"), outline="")
-        oval(self, tx - HANDLE / 2, y - HANDLE / 2, tx + HANDLE / 2, y + HANDLE / 2,
-             fill=t.c("on_primary"), outline="", bg=t.c("primary"))
-        if self.show_value:
-            self.create_text(min(max(tx, 12), self.W - 12), 10, text=str(round(self.value, 2)),
+        r = self._hr / 2
+        oval(self, tx - r, y - r, tx + r, y + r, fill=t.c("primary"), outline="")
+        if self.show_value or self._drag:
+            self.create_text(min(max(tx, 12), self.W - 12), 8,
+                             text=str(round(self.value, 2)),
                              font=font("label-small"), fill=t.c("on_surface"))

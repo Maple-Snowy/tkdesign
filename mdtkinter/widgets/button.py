@@ -1,14 +1,23 @@
-"""MButton - MD3 button (40dp, full radius, state layer, ripple)."""
-from .._utils import round_rect, hx, lerp, tohex
+"""MButton - MD3 button (filled / tonal / outlined / text).
+
+Filled and tonal buttons are the "medium" size: 56dp tall, fully rounded,
+label-large. They sit at elevation level 0 and lift to level 1 on hover.
+Outlined and text buttons stay 40dp and flat. Pass height=40 to a filled or
+tonal button for the small 40dp variant.
+"""
+from .._utils import round_rect, hx, tohex
 from ..motion import Tween, DURATION, EASE, rgb_lerp
 from ..ripple import ripple
-from ..tokens import font
+from ..tokens import font, STATE, FOCUS_INDICATOR
 from ._base import MW
+
+FOCUS_TH = FOCUS_INDICATOR["thickness"]
+FOCUS_OFF = FOCUS_INDICATOR["outer_offset"]
 
 
 class MButton(MW):
     def __init__(self, master, theme, text, variant="filled", on_click=None,
-                 width=120, height=40, disabled=False, **kw):
+                 width=120, height=None, disabled=False, **kw):
         self.text = text
         self.variant = variant
         self.on_click = on_click
@@ -16,11 +25,15 @@ class MButton(MW):
         self._amt = 0.0
         self.focus = False
         self._tw = Tween(self)
-        super().__init__(master, theme, width, height, **kw)
+        if height is None:
+            height = 56 if variant in ("filled", "tonal") else 40
+        pad = 1 if variant in ("filled", "tonal") else (2 if variant == "elevated" else 0)
+        rest = 1 if variant == "elevated" else 0
+        super().__init__(master, theme, width, height, elevation=rest, pad_level=pad, **kw)
         self.configure(takefocus=0 if disabled else 1)
         if not disabled:
-            self.bind("<Enter>", lambda e: self._go(0.08))
-            self.bind("<Leave>", lambda e: self._leave)
+            self.bind("<Enter>", self._enter)
+            self.bind("<Leave>", self._leave)
             self.bind("<ButtonPress-1>", self._press)
             self.bind("<ButtonRelease-1>", self._rel)
             self.bind("<FocusIn>", lambda e: self._focus(True))
@@ -29,13 +42,36 @@ class MButton(MW):
     def _radius(self):
         return self.H / 2
 
+    # -- state ---------------------------------------------------------------
+    def _state_color(self):
+        t = self.theme
+        if self.variant == "filled":
+            return t.c("on_primary")
+        if self.variant == "tonal":
+            return t.c("on_secondary_container")
+        return t.c("primary")
+
+    def _lift_to(self, on):
+        if self.variant == "filled" or self.variant == "tonal":
+            lvl = 1 if on else 0
+        elif self.variant == "elevated":
+            lvl = 2 if on else 1
+        else:
+            return
+        if lvl != self.elevation and not self.theme.dark():
+            self.set_elevation(lvl)
+
+    def _enter(self, e):
+        self._go(STATE["hover"])
+        self._lift_to(True)
+
     def _leave(self, e=None):
-        if not self.focus:
-            self._go(0.0)
+        self._lift_to(False)
+        self._go(STATE["focus"] if self.focus else 0.0)
 
     def _focus(self, b):
         self.focus = b
-        self._go(0.10 if b else 0.0)
+        self._go(STATE["focus"] if b else 0.0)
 
     def _go(self, amt):
         start = self._amt
@@ -47,34 +83,36 @@ class MButton(MW):
         self.redraw()
 
     def _press(self, e):
-        self._go(0.10)
-        col = self.theme.c("on_primary") if self.variant in ("filled", "tonal") else self.theme.c("primary")
-        ripple(self, e.x, e.y, col, max_r=self.W)
+        self._go(STATE["pressed"])
+        ripple(self, e.x, e.y, self._state_color(), max_r=self.W)
 
     def _rel(self, e):
-        self._go(0.10 if self.focus else 0.0)
+        self._go(STATE["focus"] if self.focus else STATE["hover"])
         if self.on_click:
             self.on_click()
 
     def _over(self, frac):
         t = self.theme
-        return tohex(lerp(hx(t.c("surface")), hx(t.c("on_surface")), frac))
+        return tohex(rgb_lerp(hx(t.c("surface")), hx(t.c("on_surface")), frac))
 
     def _colors(self):
         t = self.theme
         if self.disabled:
+            # official: container = on-surface @10%, content = on-surface @38%
             fg = self._over(0.38)
             if self.variant in ("filled", "tonal"):
-                return (self._over(0.12), fg, None)
-            return (None, fg, self._over(0.12) if self.variant == "outlined" else None)
+                return (self._over(0.10), fg, None)
+            return (None, fg, self._over(0.10) if self.variant == "outlined" else None)
         if self.variant == "filled":
             base, fg = t.c("primary"), t.c("on_primary")
         elif self.variant == "tonal":
-            base, fg = t.c("primary_container"), t.c("on_primary_container")
+            base, fg = t.c("secondary_container"), t.c("on_secondary_container")
+        elif self.variant == "elevated":
+            base, fg = t.c("surface_container_low"), t.c("on_surface")
         else:
             base, fg = None, t.c("primary")
         if base and self._amt > 0:
-            base = tohex(rgb_lerp(hx(base), hx(t.c("primary")), self._amt))
+            base = tohex(rgb_lerp(hx(base), hx(self._state_color()), self._amt))
         out = t.c("outline") if self.variant == "outlined" else None
         return base, fg, out
 
@@ -83,7 +121,8 @@ class MButton(MW):
         round_rect(self, 0, 0, self.W, self.H, self.H / 2, fill=base, outline=out,
                    width=1 if out else 0)
         if self.focus and not self.disabled:
-            round_rect(self, -2, -2, self.W + 2, self.H + 2, self.H / 2 + 2,
-                       outline=self.theme.c("primary"), width=2)
+            r = self.H / 2 + FOCUS_OFF
+            round_rect(self, -FOCUS_OFF, -FOCUS_OFF, self.W + FOCUS_OFF, self.H + FOCUS_OFF,
+                       r, outline=self.theme.c("secondary"), width=FOCUS_TH)
         self.create_text(self.W / 2, self.H / 2, text=self.text,
                          font=font("label-large"), fill=fg)

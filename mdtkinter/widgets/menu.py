@@ -1,11 +1,11 @@
-"""MMenu - MD3 menu (radius 4, item 40dp, body-large label, elevation 2)."""
+"""MMenu - MD3 menu (radius 4, item 48dp, body-large label, elevation 2, surface-container)."""
 from .._utils import round_rect, hx, lerp, tohex
 from ..motion import Tween, DURATION, EASE
 from ..ripple import ripple
 from ..tokens import font
 from ._base import MW
 
-ITEM_H, RADIUS = 40, 4
+ITEM_H, RADIUS = 48, 4
 
 
 class MMenu(MW):
@@ -25,7 +25,7 @@ class MMenu(MW):
 
     def play_open(self):
         self._tw.start(lambda p: self._set_scale(lerp(0.96, 1.0, p)),
-                       DURATION["short2"], EASE["emphasized_decelerate"])
+                       DURATION["short3"], EASE["emphasized_decelerate"])
 
     def _set_scale(self, s):
         self._s = s
@@ -58,8 +58,8 @@ class MMenu(MW):
             return y * s
 
         round_rect(self, X(1), Y(1), X(self.W - 1), Y(self.H - 1), RADIUS,
-                   fill=t.c("surface_container"), outline=t.c("outline_variant"),
-                   width=1, bg=self.fill_bg())
+                   fill=t.c("surface_container"),
+                   bg=self.fill_bg())
         for i, it in enumerate(self.items):
             y0 = i * ITEM_H
             bg = None
