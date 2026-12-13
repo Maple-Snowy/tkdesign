@@ -27,7 +27,15 @@ CHUNK = 600
 
 def _png(path, w, h, rgb):
     """Minimal RGB888 PNG writer (no Pillow)."""
-    raw = b"".join(b"\x00" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
+    if len(rgb) != w * h * 3:
+        raise ValueError("pixel buffer is %d bytes, expected %d" % (len(rgb), w * h * 3))
+    rows = []
+    for y in range(h):
+        chunk = rgb[y * w * 3:(y + 1) * w * 3]
+        if len(chunk) != w * 3:
+            raise ValueError("row %d short" % y)
+        rows.append(b"\x00" + chunk)
+    raw = b"".join(rows)
 
     def chunk(tag, data):
         return (struct.pack(">I", len(data)) + tag + data +
@@ -117,8 +125,8 @@ def capture(root, canvas, width, height, path):
     while y < height:
         if y != prev:
             canvas.move("all", 0, prev - y)
-            for w, oy in kids:
-                w.place_configure(y=oy - y)
+            for widget, oy in kids:
+                widget.place_configure(y=oy - y)
             prev = y
             for _ in range(2):
                 root.update()
@@ -126,11 +134,21 @@ def capture(root, canvas, width, height, path):
         root.update()
         shot = client_grab(hwnd)
         if shot is None:
+            print("  grab failed at y=%d" % y)
             return False
-        w, h, rgb = shot
-        rows = min(h, height - y, CHUNK)
-        big[y * width * 3:(y + rows) * width * 3] = rgb[:rows * width * 3]
+        gw, gh, rgb = shot
+        rows = min(gh, height - y, CHUNK)
+        # copy row by row: a band can be narrower than the canvas (window borders,
+        # DPI rounding), and a raw slice assign would silently resize the buffer
+        span = min(gw, width) * 3
+        for r in range(rows):
+            src = r * gw * 3
+            dst = (y + r) * width * 3
+            big[dst:dst + span] = rgb[src:src + span]
         y += rows
+    if len(big) != width * height * 3:
+        print("  buffer size mismatch")
+        return False
     _png(path, width, height, bytes(big))
     return True
 
