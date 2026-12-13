@@ -34,8 +34,12 @@ class ContentDialog(object):
         self._buttons = []
 
     def _card_h(self):
-        lines = max(1, int(len(self.body) / max(1, (self.width - 48) / (14 * 0.55))))
-        return 24 + 20 + 10 + lines * 20 + 16 + 36 + 20
+        # count the lines the body will actually occupy: an estimate from
+        # the character count under-measured and let the button row ride up
+        # over the last line of text
+        lines = max(1, len(self._wrap(self.body, self.width - 48)))
+        top = 24 + 20 + 10          # title block
+        return top + lines * 20 + 16 + 36 + 20
 
     def show(self, block=True):
         if self._win is not None:
@@ -62,7 +66,7 @@ class ContentDialog(object):
             win.attributes("-topmost", True)
         except Exception:
             pass
-        bg_hex = root.cget("bg")
+        bg_hex = smoke_hex       # margin matches the smoke, not the surface
         cv = tk.Canvas(win, width=(cw + 2 * pad) * s, height=(ch + 2 * pad) * s,
                        bg=bg_hex, highlightthickness=0)
         cv.pack()

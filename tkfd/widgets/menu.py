@@ -144,7 +144,7 @@ class MenuFlyout(object):
             win.attributes("-topmost", True)
         except Exception:
             pass
-        bg = root.cget("bg")
+        bg = self.theme.bg()   # page surface: the margin then blends away
         s = tokens.SCALE
         cv = tk.Canvas(win, bg=bg, highlightthickness=0)
         cv.pack()

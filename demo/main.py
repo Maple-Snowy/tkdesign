@@ -59,11 +59,11 @@ class App(object):
 
         self.container_w, self.container_h = PAGE_W, PAGE_H
         s = self._scale()
-        root.configure(bg="#ffffff")
+        root.configure(bg="#FEF7FF")
         root.geometry("%dx%d" % (int(WIN_W * s), int(WIN_H * s)))
         root.minsize(int(WIN_W * s * 0.8), int(WIN_H * s * 0.8))
 
-        self.container = tk.Frame(root, bg="#ffffff")
+        self.container = tk.Frame(root, bg="#FEF7FF")
         self.container.place(x=NAV_W, y=TOP_H, width=PAGE_W, height=PAGE_H)
         self._install(engine, mode)
 
@@ -86,6 +86,7 @@ class App(object):
         self._build_topbar()
         self._build_nav()
         self.container.configure(bg=self.kit.bg())
+        self.root.configure(bg=self.kit.bg())
         for key, glyph, title in PAGES:
             self.pages[key] = self._make_page(key, glyph, title)
         self.show_page(self._current)
@@ -122,6 +123,7 @@ class App(object):
         self.nav.configure(bg=bg)
         self.topbar.configure(bg=bg)
         self.container.configure(bg=bg)
+        self.root.configure(bg=bg)
         self._refresh_static()
         self._draw_nav()
         self._rebuild_topbar()

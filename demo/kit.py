@@ -507,6 +507,13 @@ class FDKit(object):
     def chip(self, c, x, y, text, mode="assist", icon=None, selected=False):
         return self._placeholder(c, x, y, "Chip (%s)" % mode, 180)
 
+    def scrim(self, canvas, dismiss=None):
+        """No-op: tkfd's ContentDialog carries its own smoke layer."""
+        return 0
+
+    def clear_scrim(self, canvas):
+        return None
+
     def dialog(self, app, title, body, actions, host=None):
         primary = actions[1] if len(actions) > 1 else "OK"
         secondary = actions[0] if len(actions) > 1 else None
@@ -524,7 +531,7 @@ class FDKit(object):
         bar.place(x=app.container_w - 436, y=app.container_h - 56)
         bar.after(4000, lambda: bar.destroy() if bar.winfo_exists() else None)
 
-    def menu_flyout(self, items, on_select=None, width=170):
+    def menu_flyout(self, items, on_select=None, width=170, host=None):
         its = []
         for i, it in enumerate(items):
             its.append({"text": it, "icon": "",
