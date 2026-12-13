@@ -138,14 +138,17 @@ def capture(root, canvas, width, height, path):
 def main():
     import tkinter as tk
 
+    import mdtkinter as mdtk
     import mdtkinter.demo as demo
 
+    scale = float(sys.argv[2]) if len(sys.argv) > 2 else 2.0
+    mdtk.set_scale(scale)
     out = sys.argv[1] if len(sys.argv) > 1 else "screenshots"
     os.makedirs(out, exist_ok=True)
     for mode in ("light", "dark", "black"):
         root = tk.Tk()
         root.title("mdtkinter - " + mode)
-        th = demo.build(root, mode)
+        th = demo.build(root, mode, scale)
         canvas = th.container
         width = int(canvas.cget("width"))
         height = int(canvas.cget("height"))

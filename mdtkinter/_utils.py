@@ -1,8 +1,13 @@
 """Low-level drawing helpers. No theme import, so no cycles.
 
 Rounded rectangles and circles are rasterised with a signed distance field
-(raster.py) because Tk's canvas has no anti-aliasing; the images are premultiplied
+(raster.py) because Tk canvas has no anti-aliasing; the images are premultiplied
 against the canvas background colour.
+
+Everything here takes dp coordinates. When the canvas carries a device scale
+(MW.s), the image is baked at that pixel density and placed through the scaled
+create_image, so a 20dp circle becomes a 40px circle at 2x and stays round
+instead of looking like an octagon.
 """
 import tkinter as tk
 
@@ -22,6 +27,10 @@ def lerp(a, b, t):
     if isinstance(a, (tuple, list)):
         return tuple(x + (y - x) * t for x, y in zip(a, b))
     return a + (b - a) * t
+
+
+def scale_of(c):
+    return getattr(c, "s", 1.0) or 1.0
 
 
 def _canvas_bg(c):
@@ -57,8 +66,9 @@ def round_rect(c, x1, y1, x2, y2, r, fill=None, outline=None, width=1, bg=None):
     h = y2 - y1
     if w <= 0 or h <= 0:
         return None
-    img = raster.rrect(w, h, r, fill=fill, outline=outline, ow=width,
-                       bg=bg or _canvas_bg(c))
+    s = scale_of(c)
+    img = raster.rrect(w * s, h * s, r * s, fill=fill, outline=outline,
+                       ow=max(1, int(round(width * s))), bg=bg or _canvas_bg(c))
     if img is None:
         return None
     _keep(c, img)
@@ -72,8 +82,9 @@ def oval(c, x1, y1, x2, y2, fill=None, outline=None, width=1, bg=None):
 
 
 def progress_ring(c, x, y, d, stroke, start, span, color, track=None, bg=None):
-    """Anti-aliased progress ring at (x, y); start/span in degrees from 12 o'clock."""
-    img = raster.arc_ring(d, stroke, start, span, color,
+    """Anti-aliased progress ring at (x, y); start/span in degrees from 12 oclock."""
+    s = scale_of(c)
+    img = raster.arc_ring(d * s, stroke * s, start, span, color,
                           bg=bg or _canvas_bg(c), track=track)
     if img is None:
         return None

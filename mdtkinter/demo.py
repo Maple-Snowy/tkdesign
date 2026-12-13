@@ -27,9 +27,14 @@ ROW_GAP = 18     # vertical gap between rows
 BLOCK_GAP = 34   # gap between blocks
 
 
-def build(root, mode="light"):
+def build(root, mode="light", scale=None):
+    from . import tokens as _tk
+    if scale is not None:
+        _tk.set_scale(scale)
+    s = float(_tk.SCALE)
     th = Theme(root, mode)
-    c = tk.Canvas(root, width=CW, height=800, bg=th.c("background"), highlightthickness=0)
+    c = tk.Canvas(root, width=int(CW * s), height=int(800 * s),
+                  bg=th.c("background"), highlightthickness=0)
     c.pack()
     th.container = c
     y = 84
@@ -39,7 +44,7 @@ def build(root, mode="light"):
         """Compact row: label in the left column, controls on the right."""
         nonlocal y
         top = y
-        c.create_text(X0, top + max(height, ROW_MIN) / 2, anchor="w",
+        c.create_text(X0 * s, (top + max(height, ROW_MIN) / 2) * s, anchor="w",
                       text=label, font=font("label-large"), fill=th.c("on_surface"))
         y = top + max(height, ROW_MIN) + ROW_GAP
         return top
@@ -47,10 +52,10 @@ def build(root, mode="light"):
     def block(title, note=None):
         """Full-width section header for tall components."""
         nonlocal y
-        c.create_text(X0, y, anchor="w", text=title,
+        c.create_text(X0 * s, y * s, anchor="w", text=title,
                       font=font("label-large"), fill=th.c("on_surface"))
         if note:
-            c.create_text(XMAX, y, anchor="e", text=note,
+            c.create_text(XMAX * s, y * s, anchor="e", text=note,
                           font=font("body-small"), fill=muted)
         y += 26
         return y
@@ -198,8 +203,8 @@ def build(root, mode="light"):
                                       on_action=lambda: snackbar(th, "Undone"))).place(x=XC + 140, y=vcenter(t, 40))
 
     total = y + 72
-    c.configure(height=total)
-    root.geometry("%dx%d" % (CW, total))
+    c.configure(height=int(total * s))
+    root.geometry("%dx%d" % (int(CW * s), int(total * s)))
     return th
 
 
@@ -208,9 +213,12 @@ def main():
     mode = "light"
     if "--mode" in sys.argv:
         mode = sys.argv[sys.argv.index("--mode") + 1]
+    scale = None
+    if "--scale" in sys.argv:
+        scale = float(sys.argv[sys.argv.index("--scale") + 1])
     root = tk.Tk()
     root.title("mdtkinter demo - " + mode)
-    build(root, mode)
+    build(root, mode, scale)
     if "--shot" in sys.argv:
         import subprocess
         root.update_idletasks()

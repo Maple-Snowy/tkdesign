@@ -3,29 +3,54 @@
 Only depends on the theme instance (duck-typed) and tkinter - no imports of other
 widgets or of the theme module, so there is no circular dependency.
 
-Rendering contract
-------------------
-Subclasses implement _draw() in widget-local coordinates, where (0, 0) is the
-VISUAL top-left corner of the component. When elevation > 0 the canvas is grown
-by the shadow margin on all sides and every drawing call is shifted by that
-margin automatically, so subclasses never think about it. place() compensates
-the same way, so callers still position by the visual box.
+Two coordinate systems
+----------------------
+MD3 sizes are dp; the screen is px. A widget is authored in dp (self.W / self.H)
+and MW applies the device scale factor (tokens.SCALE) at the boundary:
+  * canvas size, every create_* coordinate and place() are multiplied by s
+  * event coordinates are divided by s, so handlers keep working in dp
+  * shape images are baked at s pixels per dp, which is what makes a 20dp radio
+    a smooth 40px circle at 2x instead of a blocky octagon
 
-redraw() clears and repaints (required between animation frames, else trails).
+Rendering contract: subclasses implement _draw() in dp and call redraw().
 """
 import tkinter as tk
 
+from .. import tokens
 from .._utils import drop_images
 from ..elevation import build as _build_shadow, edge_bg, pad_for
 
 
+class _ScaledEvent(object):
+    """Event proxy that reports dp coordinates."""
+
+    __slots__ = ("_e", "x", "y")
+
+    def __init__(self, event, s):
+        self._e = event
+        try:
+            self.x = event.x / s
+        except Exception:
+            self.x = 0
+        try:
+            self.y = event.y / s
+        except Exception:
+            self.y = 0
+
+    def __getattr__(self, name):
+        return getattr(self._e, name)
+
+
 class MW(tk.Canvas):
-    def __init__(self, master, theme, w, h, elevation=0, **kw):
+    def __init__(self, master, theme, w, h, elevation=0, scale=None, **kw):
+        self.s = float(scale if scale is not None else tokens.SCALE)
         self.elevation = elevation
-        self._pad = pad_for(elevation) if elevation else 0
+        self._pad = int(round(pad_for(elevation) * self.s)) if elevation else 0
         self._ox = self._oy = self._pad
         self._shadow = None
-        super().__init__(master, width=w + 2 * self._pad, height=h + 2 * self._pad,
+        super().__init__(master,
+                         width=int(round(w * self.s)) + 2 * self._pad,
+                         height=int(round(h * self.s)) + 2 * self._pad,
                          bg=theme.c(theme.bg_token), highlightthickness=0, **kw)
         self.theme = theme
         self.W = w
@@ -35,11 +60,11 @@ class MW(tk.Canvas):
 
     # ---- coordinate helpers -------------------------------------------------
     def _sh(self, coords):
-        if not self._pad:
-            return coords
+        s = self.s
         out = []
         for i, v in enumerate(coords):
-            out.append(v + (self._ox if i % 2 == 0 else self._oy))
+            base = self._ox if i % 2 == 0 else self._oy
+            out.append(v * s + base)
         return out
 
     def create_rectangle(self, *a, **k):
@@ -58,13 +83,13 @@ class MW(tk.Canvas):
         return super().create_arc(*self._sh(a), **k)
 
     def create_text(self, x, y, **k):
-        return super().create_text(x + self._ox, y + self._oy, **k)
+        return super().create_text(x * self.s + self._ox, y * self.s + self._oy, **k)
 
     def create_window(self, x, y, **k):
-        return super().create_window(x + self._ox, y + self._oy, **k)
+        return super().create_window(x * self.s + self._ox, y * self.s + self._oy, **k)
 
     def create_image(self, x, y, **k):
-        return super().create_image(x + self._ox, y + self._oy, **k)
+        return super().create_image(x * self.s + self._ox, y * self.s + self._oy, **k)
 
     def coords(self, *a, **k):
         if len(a) > 1:
@@ -72,23 +97,33 @@ class MW(tk.Canvas):
         return super().coords(*a, **k)
 
     def place(self, **kw):
-        if self._pad:
-            if "x" in kw:
-                kw["x"] = int(kw["x"]) - self._pad
-            if "y" in kw:
-                kw["y"] = int(kw["y"]) - self._pad
+        if "x" in kw:
+            kw["x"] = int(round(float(kw["x"]) * self.s)) - self._pad
+        if "y" in kw:
+            kw["y"] = int(round(float(kw["y"]) * self.s)) - self._pad
         return super().place(**kw)
+
+    def bind(self, sequence=None, func=None, add=None):
+        if func is None or self.s == 1.0:
+            return super().bind(sequence, func, add)
+        s = self.s
+
+        def wrapped(event, _func=func):
+            return _func(_ScaledEvent(event, s))
+
+        return super().bind(sequence, wrapped, add)
 
     # ---- rendering ---------------------------------------------------------
     def _shadow_image(self):
         if not self.elevation:
             return None
-        img, _pad = _build_shadow(self.W, self.H, self._radius(), self.elevation,
-                                  self.theme.c(self.theme.bg_token))
+        img, _pad = _build_shadow(int(round(self.W * self.s)), int(round(self.H * self.s)),
+                                  self._radius() * self.s, self.elevation,
+                                  self.theme.c(self.theme.bg_token), pad=self._pad)
         return img
 
     def fill_bg(self):
-        """Background colour to blend a shape's rim against."""
+        """Background colour to blend a shape rim against."""
         bg = self.theme.c(self.theme.bg_token)
         return edge_bg(self.elevation, bg) if self.elevation else bg
 

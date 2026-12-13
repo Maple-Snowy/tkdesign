@@ -143,6 +143,22 @@ label = font("label-large")   # ("DejaVu Sans", -14, "bold")
 scale = font("headline-small", scale=0.9)   # for the dialog enter animation
 ```
 
+### Device density
+
+MD3 sizes are dp; screens are px. Set the scale once and every widget renders at
+that pixel density - which is what keeps a 20dp radio a smooth circle instead of
+a blocky octagon on a HiDPI screen:
+
+```python
+import mdtkinter as m
+m.set_scale(2.0)      # 2 px per dp (or pass scale=... to a widget)
+m.Theme(root, "light")
+```
+
+Inside a widget the scale is transparent: `self.W` stays in dp, `place()` takes dp,
+and event coordinates arrive in dp, so layout and hit-testing code never changes.
+Shape images are baked at `dp x scale` pixels.
+
 ### Anti-aliasing
 
 Tk's canvas does not anti-alias arcs or ovals on X11, so 18-56dp shapes came out

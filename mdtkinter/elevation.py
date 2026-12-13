@@ -16,13 +16,16 @@ import math
 import tkinter as tk
 
 # MD3 elevation levels -> (gaussian sigma, key-light y offset, peak opacity)
+# (blur sigma, key-light y offset, peak opacity). MD3 shadows are much tighter
+# than a wide halo: elevation 3 is roughly a 5px blur at ~15% black, which is why
+# sigma stays small here - a big sigma reads as a grey box around the component.
 LEVELS = {
     0: (0.0, 0.0, 0.0),
-    1: (3.0, 0.5, 0.12),
-    2: (5.0, 1.0, 0.11),
-    3: (8.0, 2.0, 0.13),
-    4: (10.0, 3.0, 0.15),
-    5: (12.0, 4.0, 0.17),
+    1: (2.5, 0.5, 0.11),
+    2: (3.5, 1.0, 0.13),
+    3: (4.5, 1.5, 0.15),
+    4: (6.0, 2.5, 0.16),
+    5: (7.5, 3.5, 0.17),
 }
 
 _ERF = [math.erf((i - 256) / 64.0) for i in range(513)]
@@ -48,9 +51,17 @@ def mix(a_hex, b_hex, t):
     return "#%02x%02x%02x" % tuple(int(a[i] + (b[i] - a[i]) * t + 0.5) for i in range(3))
 
 
+# The erf falloff reaches zero at 4 sigma of the *scaled* distance, i.e. about
+# 5.7 sigma in pixel units, so the canvas margin must cover that or the shadow
+# gets clipped into a visible rectangle.
+PAD_FACTOR = 5.7
+
+
 def pad_for(level):
     sigma = LEVELS.get(level, (0, 0, 0))[0]
-    return int(math.ceil(sigma * 2.6))
+    if sigma <= 0:
+        return 0
+    return int(math.ceil(sigma * PAD_FACTOR)) + 1
 
 
 def _sdf(x, y, w, h, r):
@@ -102,18 +113,18 @@ def _extent(w, h, r, y, k):
     return inset - k, (w2 - inset) - k
 
 
-def build(w, h, radius, level, bg_hex):
+def build(w, h, radius, level, bg_hex, pad=None):
     """Return (PhotoImage, pad) for a w x h rounded box at the given level."""
     _check_interp()
     sigma, dy, opacity = LEVELS.get(level, LEVELS[0])
     if sigma <= 0:
         return None, 0
-    key = (w, h, radius, level, bg_hex)
+    if pad is None:
+        pad = pad_for(level)
+    key = (w, h, radius, level, bg_hex, pad)
     hit = _cache.get(key)
     if hit is not None:
         return hit
-
-    pad = pad_for(level)
     W, H = w + 2 * pad, h + 2 * pad
     bg = _rgb(bg_hex)
     mix = []
@@ -125,8 +136,8 @@ def build(w, h, radius, level, bg_hex):
 
     # alpha is flat to within half an LSB beyond 2 sigma, so those regions are
     # filled from constants and only the 4-sigma transition band is evaluated
-    band = 2.0 * sigma
-    core_a = 0.5 * (1.0 + math.erf(2.0 / math.sqrt(2.0))) * opacity
+    band = 3.0 * sigma
+    core_a = 0.5 * (1.0 + math.erf(3.0 / math.sqrt(2.0))) * opacity
     core_col = mix[int(core_a * (_MIX_N - 1))]
     img = tk.PhotoImage(width=W, height=H)
     for py in range(H):
@@ -136,13 +147,14 @@ def build(w, h, radius, level, bg_hex):
         if outer is None:
             img.put("{" + " ".join([bg_flat] * W) + "}", to=(0, py))
             continue
-        lo = int(math.floor(outer[0])) - 1
-        hi = int(math.ceil(outer[1])) + 1
+        # extents come back in shape coordinates; the image is offset by pad
+        lo = int(math.floor(outer[0] + pad)) - 1
+        hi = int(math.ceil(outer[1] + pad)) + 1
         lo = 0 if lo < 0 else lo
         hi = W - 1 if hi > W - 1 else hi
         row = [bg_flat] * lo
         for px in range(lo, hi + 1):
-            if core is not None and core[0] <= px + 0.5 <= core[1]:
+            if core is not None and core[0] <= px + 0.5 - pad <= core[1]:
                 row.append(core_col)
                 continue
             t = _sdf(px + 0.5 - pad, py + 0.5 - pad - dy, w, h, radius) * inv

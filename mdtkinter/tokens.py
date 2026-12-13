@@ -83,11 +83,26 @@ ELEVATION = {
 }
 
 
+# Device scale factor: MD3 sizes are dp, screens are px. Set 2.0 on a HiDPI
+# display (or for crisp screenshots) and every widget renders at 2x.
+SCALE = 1.0
+
+
+def set_scale(s):
+    global SCALE
+    SCALE = max(0.5, float(s))
+    return SCALE
+
+
+def get_scale():
+    return SCALE
+
+
 def font(role="body-medium", family=None, scale=1.0):
     """Return a Tk font tuple for an MD3 type role."""
     size, weight, _lh = TYPE.get(role, TYPE["body-medium"])
     fam = family or FAM
-    px = -max(1, int(round(size * scale)))
+    px = -max(1, int(round(size * scale * SCALE)))
     return (fam, px, weight) if weight != "normal" else (fam, px)
 
 

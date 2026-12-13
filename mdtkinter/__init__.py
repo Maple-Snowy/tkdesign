@@ -4,7 +4,8 @@ Only the Python standard library is used. Rounded corners are canvas arcs;
 elevation is a real baked shadow (elevation.py) or a 1px outline + surface step;
 motion uses the MD3 easing tokens (motion.py).
 """
-from .tokens import LIGHT, DARK, RADII, FAM, SCHEMES, TYPE, ELEVATION, font
+from .tokens import (LIGHT, DARK, RADII, FAM, SCHEMES, TYPE, ELEVATION, font,
+                     SCALE, set_scale, get_scale)
 from ._utils import round_rect, hx, lerp, tohex
 from . import motion
 from .motion import EASE, DURATION, Tween, cubic_bezier
