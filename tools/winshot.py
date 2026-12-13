@@ -19,8 +19,12 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-user32 = ctypes.windll.user32
-gdi32 = ctypes.windll.gdi32
+# the GDI path only exists on Windows; X11 uses grab_x11 below
+if os.name == "nt":
+    user32 = ctypes.windll.user32
+    gdi32 = ctypes.windll.gdi32
+else:
+    user32 = gdi32 = None
 SRCCOPY = 0x00CC0020
 CHUNK = 600
 
@@ -58,7 +62,9 @@ class BMIH(ctypes.Structure):
 
 
 def client_grab(hwnd):
-    """Return (w, h, rgb_bytes) for the window client area, or None."""
+    """Return (w, h, rgb_bytes) for the window client area, or None (Windows)."""
+    if user32 is None:
+        return None
     rect = wt.RECT()
     if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
         return None
@@ -104,7 +110,7 @@ def client_grab(hwnd):
     return w, h, bytes(rgb)
 
 
-def capture(root, canvas, width, height, path):
+def capture(root, canvas, width, height, path, grabber):
     """Stitch the full canvas out of screen-sized tiles.
 
     The demo is bigger than a CI desktop in both directions (1640x8532 at 2x vs
@@ -146,7 +152,10 @@ def capture(root, canvas, width, height, path):
             for _ in range(2):
                 root.update()
                 time.sleep(0.03)
-            shot = client_grab(hwnd)
+            if grabber == 'x11':
+                shot = grab_x11(root, win_w, win_h)
+            else:
+                shot = client_grab(hwnd)
             if shot is None:
                 print("  grab failed at %d,%d" % (x0, y0))
                 return False
@@ -167,13 +176,29 @@ def capture(root, canvas, width, height, path):
     return True
 
 
+def grab_x11(root, w, h, path="/tmp/_mdtk_grab.rgb"):
+    """Grab the window area on X11: ImageMagick writes raw RGB, no header."""
+    import subprocess
+    root.update_idletasks()
+    root.update()
+    subprocess.run(["import", "-window", "root", "-crop", "%dx%d+0+0" % (w, h),
+                    "+repage", "/tmp/_mdtk_grab.png"], check=True)
+    subprocess.run(["convert", "/tmp/_mdtk_grab.png", "-depth", "8", "rgb:" + path],
+                   check=True)
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(data) != w * h * 3:
+        return None
+    return w, h, data
+
+
 def main():
     import tkinter as tk
 
     import mdtkinter as mdtk
     import mdtkinter.demo as demo
 
-    scale = float(sys.argv[2]) if len(sys.argv) > 2 else 2.0
+    scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     mdtk.set_scale(scale)
     out = sys.argv[1] if len(sys.argv) > 1 else "screenshots"
     os.makedirs(out, exist_ok=True)
@@ -185,7 +210,8 @@ def main():
         width = int(canvas.cget("width"))
         height = int(canvas.cget("height"))
         path = os.path.join(out, "demo_%s.png" % mode)
-        ok = capture(root, canvas, width, height, path)
+        grabber = os.environ.get("MDTK_GRAB") or ("gdi" if os.name == "nt" else "x11")
+        ok = capture(root, canvas, width, height, path, grabber)
         print(("saved %s (%dx%d)" % (path, width, height)) if ok else "capture failed: " + mode)
         root.destroy()
 
