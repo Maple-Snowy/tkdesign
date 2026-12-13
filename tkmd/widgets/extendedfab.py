@@ -1,5 +1,6 @@
 """MExtendedFab - MD3 extended FAB (56dp tall, radius 16, icon + label, elevation 3)."""
 from .._utils import round_rect, hx, lerp, tohex
+from .. import icons
 from ..motion import Tween, DURATION, EASE
 from ..ripple import ripple
 from ..tokens import FAM, font
@@ -45,7 +46,10 @@ class MExtendedFab(MW):
         if self._amt > 0:
             fill = tohex(lerp(hx(fill), hx(t.c("primary")), self._amt))
         round_rect(self, 1, 1, self.W - 1, self.H - 1, 16, fill=fill, bg=self.fill_bg())
-        self.create_text(24, self.H / 2, text=self.glyph, font=(FAM, -24),
-                         fill=t.c("on_primary_container"))
+        if icons.code(self.glyph) is not None:
+            icons.draw(self, 24, self.H / 2, self.glyph, -24, t.c("on_primary_container"))
+        else:
+            self.create_text(24, self.H / 2, text=self.glyph, font=(FAM, -24),
+                             fill=t.c("on_primary_container"))
         self.create_text(52, self.H / 2, anchor="w", text=self.text,
                          font=font("label-large"), fill=t.c("on_primary_container"))

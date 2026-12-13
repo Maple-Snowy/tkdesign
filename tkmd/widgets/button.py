@@ -1,10 +1,13 @@
 """MButton - MD3 button (filled / tonal / outlined / text).
 
 All standard MD3 buttons are 40dp tall (Material 3 button spec,
-Compose M3 ButtonDefaults.MinHeight = 40.dp), fully rounded.
+Compose M3 ButtonDefaults.MinHeight = 40.dp), fully rounded, and hug
+their content: 24dp horizontal padding (12dp for text buttons).
 Filled and tonal sit at elevation level 0 and lift to level 1 on
-hover; outlined and text stay flat. Pass height= to override.
+hover; outlined and text stay flat. Pass width=/height= to override.
 """
+import tkinter.font as tkfont
+
 from .._utils import round_rect, hx, tohex
 from ..motion import Tween, DURATION, EASE, rgb_lerp
 from ..ripple import ripple
@@ -17,7 +20,7 @@ FOCUS_OFF = FOCUS_INDICATOR["outer_offset"]
 
 class MButton(MW):
     def __init__(self, master, theme, text, variant="filled", on_click=None,
-                 width=120, height=None, disabled=False, **kw):
+                 width=None, height=None, disabled=False, **kw):
         self.text = text
         self.variant = variant
         self.on_click = on_click
@@ -27,6 +30,12 @@ class MButton(MW):
         self._tw = Tween(self)
         if height is None:
             height = 40
+        if width is None:
+            # official: hug content + 24dp horizontal padding (12dp text)
+            ft = font("label-large")
+            fam, px = ft[0], ft[1]
+            m = tkfont.Font(master, family=fam, size=px)
+            width = m.measure(text) + (12 if variant == "text" else 24) * 2
         pad = 1 if variant in ("filled", "tonal") else (2 if variant == "elevated" else 0)
         rest = 1 if variant == "elevated" else 0
         super().__init__(master, theme, width, height, elevation=rest, pad_level=pad, **kw)

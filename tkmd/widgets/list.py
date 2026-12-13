@@ -1,5 +1,6 @@
 """MList - MD3 list (one-line 56 / two-line 72, 24dp icon, body-large label)."""
 from .._utils import round_rect, oval, hx, lerp, tohex
+from .. import icons
 from ..ripple import ripple
 from ..tokens import font
 from ._base import MW
@@ -55,8 +56,11 @@ class MList(MW):
                     oval(self, x, cy - 20, x + 40, cy + 20,
                          fill=t.c("secondary_container"), outline="",
                          bg=t.c("secondary_container"))
-                self.create_text(x + 20, cy, text=icon, font=("DejaVu Sans", -22),
-                                 fill=t.c("on_surface_variant"))
+                if icons.code(icon) is not None:
+                    icons.draw(self, x + 20, cy, icon, -22, t.c("on_surface_variant"))
+                else:
+                    self.create_text(x + 20, cy, text=icon, font=("DejaVu Sans", -22),
+                                     fill=t.c("on_surface_variant"))
                 x += 40
             if secondary:
                 self.create_text(x, cy - 11, anchor="w", text=title, font=font("body-large"),

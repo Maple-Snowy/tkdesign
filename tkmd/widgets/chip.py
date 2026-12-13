@@ -8,6 +8,7 @@ mode:
 h32, corner small (8dp), label-large.
 """
 from .._utils import round_rect, hx, tohex
+from .. import icons
 from ..motion import Tween, DURATION, EASE, rgb_lerp
 from ..ripple import ripple
 from ..tokens import font, STATE
@@ -110,9 +111,15 @@ class MChip(MW):
             self.create_line(*scp((c1[0], 20)), *scp((c1[0] + 6, 12)), fill=fg, width=2)
         elif self.icon:
             ic = t.c("on_secondary_container") if (self.mode == "filter" and v > 0.5) else t.c("primary")
-            self.create_text(self._lead - 6, 16, text=self.icon, font=("DejaVu Sans", -18), fill=ic)
+            if icons.code(self.icon) is not None:
+                icons.draw(self, self._lead - 6, 16, self.icon, -18, ic)
+            else:
+                self.create_text(self._lead - 6, 16, text=self.icon, font=("DejaVu Sans", -18), fill=ic)
         self.create_text(self._lead + (self.W - self._lead - self._trail) / 2, 16,
                          text=self.text, font=font("label-large"), fill=fg)
         if self.mode == "input":
-            self.create_text(self.W - self._trail + 4, 16, text="\u2715",
-                             font=font("label-medium"), fill=fg)
+            if icons.font(-16) is not None:
+                icons.draw(self, self.W - self._trail + 4, 16, "close", -16, fg)
+            else:
+                self.create_text(self.W - self._trail + 4, 16, text="\u2715",
+                                 font=font("label-medium"), fill=fg)

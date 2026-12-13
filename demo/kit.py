@@ -87,8 +87,19 @@ class MDKit(object):
         w.place(x=x, y=y)
         return w
 
+    def icon_name(self, spec):
+        return spec[0] if self.name == "md" else spec[1]
+
+    def icon_code(self, name):
+        pkg = self.m if self.name == "md" else self.f
+        return pkg.icons.code(name)
+
+    def icon_draw(self, w, x, y, name, size, fill, anchor="center"):
+        pkg = self.m if self.name == "md" else self.f
+        return pkg.icons.draw(w, x, y, name, size, fill, anchor)
+
     def icon_button(self, c, x, y, glyph, style="standard", on_click=None):
-        w = self.m.MIconButton(c, self.theme, glyph, variant=BUTTON_STYLE[style][0],
+        w = self.m.MIconButton(c, self.theme, self.icon_name(glyph), variant=BUTTON_STYLE[style][0],
                                on_click=on_click)
         w.place(x=x, y=y)
         return w
@@ -99,12 +110,12 @@ class MDKit(object):
         return w
 
     def fab(self, c, x, y, on_click):
-        w = self.m.MFab(c, self.theme, "+", on_click=on_click)
+        w = self.m.MFab(c, self.theme, "add", on_click=on_click)
         w.place(x=x, y=y)
         return w
 
     def extended_fab(self, c, x, y, text, glyph, on_click):
-        w = self.m.MExtendedFab(c, self.theme, text, glyph, on_click=on_click)
+        w = self.m.MExtendedFab(c, self.theme, text, self.icon_name(glyph), on_click=on_click)
         w.place(x=x, y=y)
         return w
 
@@ -196,13 +207,15 @@ class MDKit(object):
         return w
 
     def nav_bar(self, c, x, y, items, width, active, on_select):
-        w = self.m.MNavigationBar(c, self.theme, items, width=width,
+        w = self.m.MNavigationBar(c, self.theme, [(l, self.icon_name(g)) for l, g in items],
+                                  width=width,
                                   active=active, on_select=on_select)
         w.place(x=x, y=y)
         return w
 
     def nav_rail(self, c, x, y, items, active, on_select):
-        w = self.m.MNavigationRail(c, self.theme, items, active=active,
+        w = self.m.MNavigationRail(c, self.theme, [(l, self.icon_name(g)) for l, g in items],
+                                   active=active,
                                    on_select=on_select)
         w.place(x=x, y=y)
         return w
@@ -213,7 +226,8 @@ class MDKit(object):
         return w
 
     def list_view(self, c, x, y, rows, width, selected, on_select):
-        w = self.m.MList(c, self.theme, rows, width=width, two_line=True,
+        w = self.m.MList(c, self.theme, [(t, s, self.icon_name(g)) for t, s, g in rows],
+                         width=width, two_line=True,
                          selected=selected, on_select=on_select)
         w.place(x=x, y=y)
         return w
@@ -234,8 +248,8 @@ class MDKit(object):
         return w
 
     def top_bar_preview(self, c, x, y, title, width, center=False):
-        w = self.m.MTopAppBar(c, self.theme, title, width=width, leading="\u2630",
-                              trailing=("\u22ee",), center=center)
+        w = self.m.MTopAppBar(c, self.theme, title, width=width, leading="menu",
+                              trailing=("more_vert",), center=center)
         w.place(x=x, y=y)
         return w
 
@@ -255,7 +269,7 @@ class MDKit(object):
     def chip(self, c, x, y, text, mode="assist", icon=None, selected=False):
         kw = {"mode": mode}
         if icon is not None:
-            kw["icon"] = icon
+            kw["icon"] = self.icon_name(icon)
         if selected:
             kw["selected"] = True
         w = self.m.MChip(c, self.theme, text, **kw)
@@ -337,6 +351,17 @@ class FDKit(object):
                            on_click=on_click, enabled=enabled)
         w.place(x=x, y=y)
         return w
+
+    def icon_name(self, spec):
+        return spec[0] if self.name == "md" else spec[1]
+
+    def icon_code(self, name):
+        pkg = self.m if self.name == "md" else self.f
+        return pkg.icons.code(name)
+
+    def icon_draw(self, w, x, y, name, size, fill, anchor="center"):
+        pkg = self.m if self.name == "md" else self.f
+        return pkg.icons.draw(w, x, y, name, size, fill, anchor)
 
     def icon_button(self, c, x, y, glyph, style="standard", on_click=None):
         return self._placeholder(c, x, y, "Icon", 44, 44, caption=False)

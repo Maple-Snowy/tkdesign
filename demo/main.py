@@ -32,16 +32,16 @@ WIN_W = NAV_W + PAGE_W
 WIN_H = TOP_H + PAGE_H
 
 PAGES = [
-    ("buttons",    "\u25a0", "Buttons & FAB"),
-    ("inputs",     "\u270e", "Inputs"),
-    ("selection",  "\u25cf", "Selection"),
-    ("chips",      "\u2726", "Chips"),
-    ("cards",      "\u25a3", "Cards & Lists"),
-    ("table",      "\u229e", "Data table"),
-    ("navigation", "\u2192", "Navigation"),
-    ("overlays",   "\u25b2", "Overlays & Menus"),
-    ("pickers",    "\u25cc", "Pickers"),
-    ("settings",   "\u2699", "Theme & Tokens"),
+    ("buttons",    ("widgets", "grid"), "Buttons & FAB"),
+    ("inputs",     ("edit", "edit"), "Inputs"),
+    ("selection",  ("radio_button_checked", "radio_button"), "Selection"),
+    ("chips",      ("auto_awesome", "heart"), "Chips"),
+    ("cards",      ("dashboard", "dashboard"), "Cards & Lists"),
+    ("table",      ("table_rows", "table"), "Data table"),
+    ("navigation", ("route", "map"), "Navigation"),
+    ("overlays",   ("layers", "layer"), "Overlays & Menus"),
+    ("pickers",    ("calendar_month", "calendar"), "Pickers"),
+    ("settings",   ("settings", "settings"), "Theme & Tokens"),
 ]
 
 
@@ -283,9 +283,14 @@ class App(object):
             else:
                 fill = ""
             pid = self.nav.create_rectangle(12, y, NAV_W - 12, y + 40, outline="", fill=fill)
-            gid = self.nav.create_text(30, y + 20, anchor="w", text=glyph,
-                                       font=k.font("body-medium"),
-                                       fill=k.c("accent" if active else "variant"))
+            iname = k.icon_name(glyph)
+            if k.icon_code(iname) is not None:
+                gid = k.icon_draw(self.nav, 38, y + 20, iname, -18,
+                                  k.c("accent" if active else "variant"), anchor="center")
+            else:
+                gid = self.nav.create_text(30, y + 20, anchor="w", text=iname,
+                                           font=k.font("body-medium"),
+                                           fill=k.c("accent" if active else "variant"))
             lid = self.nav.create_text(58, y + 20, anchor="w", text=title,
                                        font=k.font("body-medium"),
                                        fill=k.c("title"))
@@ -331,8 +336,8 @@ class App(object):
                  on_click=lambda: self._show_dialog())
 
         self._section(c, 28, 286, "Icon buttons (40dp)")
-        for i, (g, v) in enumerate([("\u2665", "standard"), ("\u2605", "filled"),
-                                    ("\u270e", "tonal"), ("\u2691", "outlined")]):
+        for i, (g, v) in enumerate([(("favorite", "heart"), "standard"), (("star", "star"), "filled"),
+                                    (("edit", "edit"), "tonal"), (("flag", "flag"), "outlined")]):
             k.icon_button(c, 28 + i * 52, 302, g, style=v, on_click=lambda: self.snack("icon button"))
         k.badge(c, 252, 316, 8)
 
@@ -342,7 +347,7 @@ class App(object):
 
         self._section(c, 28, 512, "FAB (elevation 3)")
         k.fab(c, 28, 530, on_click=lambda: self.snack("FAB tapped"))
-        k.extended_fab(c, 140, 530, "Compose", "\u270e", on_click=lambda: self.snack("extended FAB"))
+        k.extended_fab(c, 140, 530, "Compose", ("edit", "edit"), on_click=lambda: self.snack("extended FAB"))
 
     def _page_inputs(self, c):
         k = self.kit
@@ -386,7 +391,7 @@ class App(object):
     def _page_chips(self, c):
         k = self.kit
         self._section(c, 28, 100, "Assist")
-        k.chip(c, 28, 116, "Assist", mode="assist", icon="\u2605")
+        k.chip(c, 28, 116, "Assist", mode="assist", icon=("star", "star"))
         self._section(c, 28, 188, "Filter (click to toggle)")
         k.chip(c, 28, 204, "Comedy", selected=True)
         k.chip(c, 140, 204, "Action")
@@ -404,9 +409,9 @@ class App(object):
         k.card(c, 452, 116, 400, 88, "Elevated card", "elevation 1", level="elevated")
 
         self._section(c, 28, 268, "List (two-line, click to select)")
-        k.list_view(c, 28, 284, [("Inbox", "Primary mail", "\u2709"),
-                                 ("Starred", "3 items", "\u2605"),
-                                 ("Sent", "Yesterday", "\u2192")], 760, 0,
+        k.list_view(c, 28, 284, [("Inbox", "Primary mail", ("mail", "mail")),
+                                 ("Starred", "3 items", ("star", "star")),
+                                 ("Sent", "Yesterday", ("send", "send"))], 760, 0,
                     lambda i: self.snack("list item " + str(i)))
 
         self._section(c, 28, 540, "Divider")
@@ -442,15 +447,15 @@ class App(object):
         self._nb_text = self._reg(c, c.create_text(28, 396, anchor="w",
             text="Home page", font=k.font("body-medium"), fill=k.c("variant")),
             "alias", "variant")
-        k.nav_bar(c, 28, 266, [("Home", "\u2302"), ("Library", "\u25a1"),
-                               ("You", "\u263a")], 560, 0,
+        k.nav_bar(c, 28, 266, [("Home", ("home", "home")), ("Library", ("library_music", "library")),
+                               ("You", ("face", "person"))], 560, 0,
                    lambda i: c.itemconfigure(self._nb_text,
                                              text=["Home page", "Library page",
                                                   "You page"][i]))
 
         self._section(c, 28, 440, "Navigation rail + Breadcrumbs")
-        k.nav_rail(c, 28, 456, [("Home", "\u2302"), ("Search", "\u2315"),
-                                ("You", "\u263a")], 0, lambda i: self.snack("rail " + str(i)))
+        k.nav_rail(c, 28, 456, [("Home", ("home", "home")), ("Search", ("search", "search")),
+                                ("You", ("face", "person"))], 0, lambda i: self.snack("rail " + str(i)))
         k.breadcrumbs(c, 140, 470, ["Home", "Library", "Components"], 420,
                       lambda i: self.snack("crumb " + str(i)))
 

@@ -1,5 +1,6 @@
 """MIconButton - MD3 icon button (40dp standard, icon 24, state layer)."""
 from .._utils import round_rect, hx, tohex
+from .. import icons
 from ..motion import Tween, DURATION, EASE, rgb_lerp
 from ..ripple import ripple
 from ..tokens import FAM, STATE
@@ -70,4 +71,7 @@ class MIconButton(MW):
         out = t.c("outline") if v == "outlined" else None
         round_rect(self, 1, 1, self.W - 1, self.H - 1, self._radius(), fill=fill,
                    outline=out, width=1 if out else 0)
-        self.create_text(self.W / 2, self.H / 2, text=self.glyph, font=(FAM, -22), fill=fg)
+        if icons.code(self.glyph) is not None:
+            icons.draw(self, self.W / 2, self.H / 2, self.glyph, -22, fg)
+        else:
+            self.create_text(self.W / 2, self.H / 2, text=self.glyph, font=(FAM, -22), fill=fg)

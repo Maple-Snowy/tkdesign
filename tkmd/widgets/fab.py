@@ -1,5 +1,6 @@
 """MFab - M3 FAB (56dp, primary-container, elevation 3, radius 16)."""
 from .._utils import hx, lerp, tohex
+from .. import icons
 from ..motion import Tween, DURATION, EASE
 from ..ripple import ripple
 from ..tokens import FAM
@@ -50,5 +51,8 @@ class MFab(MW):
         if self._amt > 0:
             fill = tohex(lerp(hx(fill), hx(t.c("primary")), self._amt))
         round_rect(self, 1, 1, self.W - 1, self.H - 1, RADIUS, fill=fill, bg=self.fill_bg())
-        self.create_text(self.W / 2, self.H / 2, text=self.glyph,
-                         font=(FAM, -28, "bold"), fill=t.c("on_primary_container"))
+        if icons.code(self.glyph) is not None:
+            icons.draw(self, self.W / 2, self.H / 2, self.glyph, -28, t.c("on_primary_container"))
+        else:
+            self.create_text(self.W / 2, self.H / 2, text=self.glyph,
+                             font=(FAM, -28, "bold"), fill=t.c("on_primary_container"))

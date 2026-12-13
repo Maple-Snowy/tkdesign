@@ -1,6 +1,7 @@
 """MNavigationBar - MD3 navigation bar (64dp, surface-container, elevation 2,
 active item = 64x32 secondary-container pill)."""
 from .._utils import round_rect
+from .. import icons
 from ..ripple import ripple
 from ..tokens import font
 from ._base import MW
@@ -38,6 +39,9 @@ class MNavigationBar(MW):
                 iconc = t.c("on_secondary_container")
             else:
                 iconc = t.c("on_surface_variant")
-            self.create_text(cx, 24, text=icon, font=("DejaVu Sans", -22), fill=iconc)
+            if icons.code(icon) is not None:
+                icons.draw(self, cx, 24, icon, -22, iconc)
+            else:
+                self.create_text(cx, 24, text=icon, font=("DejaVu Sans", -22), fill=iconc)
             self.create_text(cx, 50, text=label, font=font("label-medium"),
                               fill=t.c("secondary" if act else "on_surface_variant"))

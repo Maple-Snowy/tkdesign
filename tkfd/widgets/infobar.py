@@ -9,6 +9,7 @@ Official treatment:
 import tkinter as tk
 
 from .. import tokens
+from .. import icons
 from .._utils import round_rect
 from ._base import MW
 
@@ -61,12 +62,17 @@ class MInfoBar(MW):
         round_rect(self, 0, 0, self.W, self.H, self._radius(),
                    fill=theme.c(bg_role), outline=theme.c(sev_role), width=1,
                    bg=self.fill_bg())
-        # severity icon: a 16 px circle with an initial
+        # severity icon: official WinUI 3 severity glyph on the colour disc
         icol = theme.c(sev_role)
         self.create_oval(10, 10, 26, 26, fill=icol)
-        f = tokens.font(self.theme, "caption")
-        init = {"info": "i", "success": "\u2713", "warning": "!", "error": "x"}[self.severity]
-        self.create_text(18, 18.5, text=init, font=f, fill=theme.c(bg_role))
+        name = {"info": "info", "success": "checkmark", "warning": "warning",
+                "error": "error_circle"}[self.severity]
+        if icons.font(-11) is not None:
+            icons.draw(self, 18, 18, name, -11, theme.c(bg_role))
+        else:
+            f = tokens.font(self.theme, "caption")
+            init = {"info": "i", "success": "\u2713", "warning": "!", "error": "x"}[self.severity]
+            self.create_text(18, 18.5, text=init, font=f, fill=theme.c(bg_role))
         if self.title:
             ft = tokens.font(self.theme, "body_strong")
             self.create_text(34, 14 + 7, text=self.title, anchor="nw", font=ft,

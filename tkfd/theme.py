@@ -9,6 +9,7 @@ hex; widgets that need to blend over a *different* surface (a state
 overlay on a card) can ask for the raw (r, g, b, a) with rgba().
 """
 from . import tokens
+from . import icons as _icons
 
 
 def _comp(c, bg):
@@ -32,6 +33,7 @@ class Theme:
         self.focused = None
         self.pal = tokens.SCHEMES[self.mode]
         self.bg_token = tokens.BG[self.mode]
+        _icons.ensure(root)
         self.apply()
 
     # ---- colour access ------------------------------------------------------

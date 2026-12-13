@@ -7,8 +7,8 @@ self-contained control set with no shared code between themes:
 
 | Package | Theme | Status |
 |---|---|---|
-| `tkmd/` | Material Design 3 (Google) | v0.5.1 - 31 components, spec-matched |
-| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.1 - 15 components, token-matched |
+| `tkmd/` | Material Design 3 (Google) | v0.5.2 - 31 components, spec-matched, official Material Symbols icons |
+| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.2 - 15 components, token-matched, official Fluent System Icons |
 | `demo/` | multi-page interactive demo app (MD3 + Fluent) | runs on `tkmd` + `tkfd` |
 
 The two theme packages intentionally share **no** components or internals: if a
@@ -88,6 +88,15 @@ Gallery: `python3 -m tkfd`.
 | Python | 3.8 - 3.13 (CI-tested on Linux and Windows) |
 | Tk | 8.6+ (`tkinter`, bundled with CPython) |
 | Third-party packages | none, at any point |
+
+Icons use the official **Material Symbols** (Google, OFL) and **Fluent System
+Icons** (Microsoft, MIT) fonts bundled in `assets/fonts/`. Each package ships
+an `icons` module (`tkmd.icons` / `tkfd.icons`) that maps official icon names
+to font codepoints; `Theme` auto-registers the bundled font on startup
+(best effort: if no writable font directory is available, widgets fall back
+to plain-text glyphs). Pass official icon names (e.g. `"menu"`, `"check"`,
+`"settings"`) to `MTopAppBar`, `MIconButton`, `MFab`, `MChip`, `MList`,
+`MNavigationBar`, `MNavigationRail` and friends.
 
 ## Demo app
 

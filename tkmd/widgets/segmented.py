@@ -4,6 +4,7 @@
 segment = secondary_container + check icon + label.
 """
 from .._utils import round_rect, hx, tohex
+from .. import icons
 from ..ripple import ripple
 from ..tokens import font
 from ..motion import rgb_lerp
@@ -80,8 +81,12 @@ class MSegmentedButton(MW):
         for i, lab in enumerate(self.labels):
             cx = i * self.sw + self.sw / 2
             if i == self.selected:
-                self.create_text(cx - 14, H / 2, text="\u2713", font=font("label-large"),
-                                 fill=t.c("on_secondary_container"))
+                if icons.font(-14) is not None:
+                    icons.draw(self, cx - 14, H / 2, "check", -14,
+                               t.c("on_secondary_container"))
+                else:
+                    self.create_text(cx - 14, H / 2, text="\u2713", font=font("label-large"),
+                                     fill=t.c("on_secondary_container"))
                 self.create_text(cx + 11, H / 2, text=lab, font=font("label-large"),
                                  fill=t.c("on_secondary_container"))
             else:

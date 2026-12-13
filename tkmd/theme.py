@@ -9,6 +9,7 @@ Three schemes:
   "black"  true-black / AMOLED (surface #000000, elevation via neutral overlays)
 """
 from .tokens import SCHEMES
+from . import icons as _icons
 
 ORDER = ("light", "dark", "black")
 
@@ -21,6 +22,7 @@ class Theme:
         self.widgets = []
         self.container = None
         self.pal = SCHEMES[self.mode]
+        _icons.ensure(root)
         self.apply()
 
     def c(self, name):

@@ -63,8 +63,8 @@ def build(root, mode="light", scale=None):
     def vcenter(top, h, height=ROW_MIN):
         return top + (max(height, ROW_MIN) - h) / 2
 
-    MTopAppBar(c, th, "tkmd", width=CW, leading="\u2630",
-               trailing=("\u2699", "\u22ee")).place(x=0, y=0)
+    MTopAppBar(c, th, "tkmd", width=CW, leading="menu",
+               trailing=("settings", "more_vert")).place(x=0, y=0)
 
     # ---------------- controls ----------------
     t = row("Buttons", 128)
@@ -74,7 +74,7 @@ def build(root, mode="light", scale=None):
 
     t = row("Icon buttons")
     for i, v in enumerate(["standard", "filled", "tonal", "outlined"]):
-        MIconButton(c, th, "\u2665", variant=v).place(x=XC + i * 52, y=vcenter(t, 40))
+        MIconButton(c, th, "favorite", variant=v).place(x=XC + i * 52, y=vcenter(t, 40))
     MBadge(c, th).place(x=XC + 224, y=t + 20)
     MBadge(c, th, 8).place(x=XC + 244, y=t + 18)
 
@@ -82,11 +82,11 @@ def build(root, mode="light", scale=None):
     MSegmentedButton(c, th, ["Day", "Week", "Month"], width=420, selected=1).place(x=XC, y=vcenter(t, 40))
 
     t = row("FAB", 130)
-    MFab(c, th, "+").place(x=XC, y=t + 2)
-    MExtendedFab(c, th, "Compose", "\u270e").place(x=XC + 76, y=t + 2)
+    MFab(c, th, "add").place(x=XC, y=t + 2)
+    MExtendedFab(c, th, "Compose", "edit").place(x=XC + 76, y=t + 2)
 
     t = row("Chips", 60)
-    MChip(c, th, "Assist", mode="assist", icon="\u2605").place(x=XC, y=t + 4)
+    MChip(c, th, "Assist", mode="assist", icon="star").place(x=XC, y=t + 4)
     MChip(c, th, "Filter", selected=True, mode="filter").place(x=XC + 140, y=t + 4)
     MChip(c, th, "Input", mode="input").place(x=XC + 264, y=t + 4)
     MChip(c, th, "Suggestion", mode="suggestion").place(x=XC + 384, y=t + 4)
@@ -136,12 +136,12 @@ def build(root, mode="light", scale=None):
     y += 48 + ROW_GAP
 
     block("Navigation bar", "64dp, surface-container, elevation 2")
-    MNavigationBar(c, th, [("Home", "\u2302"), ("Library", "\u25a1"), ("You", "\u263a")],
+    MNavigationBar(c, th, [("Home", "home"), ("Library", "library_music"), ("You", "face")],
                    width=540, active=0).place(x=XC, y=y)
     y += 112 + BLOCK_GAP
 
     block("Navigation rail", "80dp wide, item 88dp, pill 32x40, elevation 2")
-    MNavigationRail(c, th, [("Home", "\u2302"), ("Search", "\u2315"), ("You", "\u263a")],
+    MNavigationRail(c, th, [("Home", "home"), ("Search", "search"), ("You", "face")],
                     active=0).place(x=X0, y=y)
     y += 400 + BLOCK_GAP
 
@@ -162,8 +162,8 @@ def build(root, mode="light", scale=None):
     y += 76 + 24 + 98 + BLOCK_GAP
 
     block("List", "two-line 72dp, selected = secondary-container")
-    MList(c, th, [("Inbox", "Primary mail", "\u2709"), ("Starred", "3 items", "\u2605"),
-                  ("Sent", "Yesterday", "\u2192")], width=540, two_line=True,
+    MList(c, th, [("Inbox", "Primary mail", "mail"), ("Starred", "3 items", "star"),
+                  ("Sent", "Yesterday", "send")], width=540, two_line=True,
           selected=0).place(x=XC, y=y)
     y += 216 + BLOCK_GAP
 
