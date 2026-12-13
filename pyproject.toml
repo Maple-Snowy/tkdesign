@@ -3,8 +3,8 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mdtkinter"
-version = "0.4.0"
+name = "tkmd"
+version = "0.5.0"
 description = "Zero-dependency Material Design 3 theme and hand-drawn widgets for tkinter"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -29,7 +29,7 @@ classifiers = [
 ]
 
 [tool.setuptools]
-packages = ["mdtkinter", "mdtkinter.widgets"]
+packages = ["tkmd", "tkmd.widgets"]
 
 [tool.setuptools.package-data]
-mdtkinter = ["py.typed"]
+tkmd = ["py.typed"]

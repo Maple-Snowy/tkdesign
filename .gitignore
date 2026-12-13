@@ -6,6 +6,7 @@ dist/
 .venv/
 .ptc-repl-*
 screenshots/
+*.zip
 
 # reference clones (Google Material + Microsoft Fluent) used only while matching the specs
 reference/
