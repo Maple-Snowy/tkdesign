@@ -7,7 +7,7 @@ self-contained control set with no shared code between themes:
 
 | Package | Theme | Status |
 |---|---|---|
-| `tkmd/` | Material Design 3 (Google) | v0.5.2 - 31 components, spec-matched, official Material Symbols icons |
+| `tkmd/` | Material Design 3 (Google) | v0.5.3 - 31 components, spec-matched, official Material Symbols icons |
 | `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.2 - 15 components, token-matched, official Fluent System Icons |
 | `demo/` | multi-page interactive demo app (MD3 + Fluent) | runs on `tkmd` + `tkfd` |
 

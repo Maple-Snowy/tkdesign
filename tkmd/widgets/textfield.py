@@ -27,11 +27,26 @@ class MTextField(MW):
         self.entry.bind("<KeyRelease>", lambda e: self.redraw())
         if self._value:
             self.entry.insert(0, self._value)
-        self.bind("<Button-1>", lambda e: self.entry.focus_set())
+        self.bind("<Button-1>", self._on_click)
         self.redraw()
 
     def _radius(self):
         return 4
+
+    def _on_click(self, _e=None):
+        # the embedded Entry is unmapped while the label still sits on the
+        # input line, and an unmapped window never receives FocusIn: float the
+        # label first, then focus, so a plain click starts editing.
+        self.focus = True
+        self.redraw()
+        self.after_idle(self._focus_entry)
+
+    def _focus_entry(self):
+        if getattr(self, "entry", None) is not None:
+            try:
+                self.entry.focus_set()
+            except tk.TclError:
+                pass
 
     def _set_focus(self, b):
         self.focus = b

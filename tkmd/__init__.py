@@ -24,7 +24,7 @@ from .widgets import (
     MBottomSheet, MDatePicker, MTimePicker, MDivider, MBadge, MTooltip, snackbar,
 )
 
-__version__ = "0.5.2"
+__version__ = "0.5.3"
 __all__ = [
     "LIGHT", "DARK", "RADII", "FAM", "SCHEMES", "TYPE", "ELEVATION", "font",
     "STATE", "FOCUS_INDICATOR",
