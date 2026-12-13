@@ -19,12 +19,12 @@ from .theme import Theme
 from .widgets import (
     MW, MButton, MIconButton, MCard, MSwitch, MCheckbox, MRadio, MProgress,
     MCircularProgress, MTextField, MSelect, MSearchBar, MFab, MExtendedFab,
-    MChip, MTopAppBar, MTabs, MSegmentedButton, MSlider, MMenu, MDialog,
+    MChip, MTopAppBar, MTabs, MSegmentedButton, MSlider, MMenu, MMenuFlyout, MDialog,
     MNavigationBar, MNavigationRail, MList, MDataTable, MBreadcrumbs,
     MBottomSheet, MDatePicker, MTimePicker, MDivider, MBadge, MTooltip, snackbar,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __all__ = [
     "LIGHT", "DARK", "RADII", "FAM", "SCHEMES", "TYPE", "ELEVATION", "font",
     "STATE", "FOCUS_INDICATOR",
@@ -34,7 +34,7 @@ __all__ = [
     "MButton", "MIconButton", "MCard", "MSwitch", "MCheckbox", "MRadio",
     "MProgress", "MCircularProgress", "MTextField", "MSelect", "MSearchBar",
     "MFab", "MExtendedFab", "MChip", "MTopAppBar", "MTabs", "MSegmentedButton",
-    "MSlider", "MMenu", "MDialog", "MNavigationBar", "MNavigationRail", "MList",
+    "MSlider", "MMenu", "MMenuFlyout", "MDialog", "MNavigationBar", "MNavigationRail", "MList",
     "MDataTable", "MBreadcrumbs", "MBottomSheet", "MDatePicker", "MTimePicker",
     "MDivider", "MBadge", "MTooltip", "snackbar",
 ]

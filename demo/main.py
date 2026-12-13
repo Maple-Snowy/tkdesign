@@ -51,6 +51,7 @@ class App(object):
         self._current = "buttons"
         self._nav_hover = None
         self._dialog = None
+        self._flyout = None
         self._static = []
         self._nav_rows = []
         self._chrome = []
@@ -92,6 +93,7 @@ class App(object):
     def _switch_engine(self, name):
         if name == self.kit_name:
             return
+        self._flyout.hide() if self._flyout is not None else None
         self._close_dialog()
         mode = map_scheme(name, self.kit.scheme())
         for w in self._chrome:
@@ -201,19 +203,29 @@ class App(object):
                                    font=k.font("title-medium"), fill=k.c("title")),
                   "alias", "title")
         bs = k.button(c, 0, 0, "Scheme: %s" % k.scheme(), style="outlined",
-                      on_click=lambda: self._cycle_scheme())
-        bf = k.button(c, 0, 0, "FD", style="filled" if k.name == "fd" else "text",
-                      on_click=lambda: self._switch_engine("fd"))
-        bm = k.button(c, 0, 0, "MD", style="filled" if k.name == "md" else "text",
-                      on_click=lambda: self._switch_engine("md"))
+                      on_click=lambda: self._open_scheme_menu(bs))
+        be = k.button(c, 0, 0, "Engine: %s" % k.name.upper(), style="outlined",
+                      on_click=lambda: self._open_engine_menu(be))
         bs.place(x=WIN_W - 24 - bs.W, y=16)
-        bf.place(x=WIN_W - 24 - bs.W - 12 - bf.W, y=16)
-        bm.place(x=WIN_W - 24 - bs.W - 12 - bf.W - 12 - bm.W, y=16)
+        be.place(x=WIN_W - 24 - bs.W - 12 - be.W, y=16)
 
-    def _cycle_scheme(self):
-        schemes = self.kit.schemes
-        i = schemes.index(self.kit.scheme())
-        self._set_scheme(schemes[(i + 1) % len(schemes)])
+    def _open_scheme_menu(self, btn):
+        w = 140
+        x = btn.winfo_rootx() + btn.winfo_width() - w
+        y = btn.winfo_rooty() + btn.winfo_height() + 4
+        self._flyout = self.kit.menu_flyout(list(self.kit.schemes),
+                                            on_select=lambda i, v: self._set_scheme(v),
+                                            width=w)
+        self._flyout.show_at(x, y)
+
+    def _open_engine_menu(self, btn):
+        w = 170
+        x = btn.winfo_rootx() + btn.winfo_width() - w
+        y = btn.winfo_rooty() + btn.winfo_height() + 4
+        self._flyout = self.kit.menu_flyout(["Material (tkmd)", "Fluent (tkfd)"],
+                                            on_select=lambda i, v: self._switch_engine("md" if i == 0 else "fd"),
+                                            width=170)
+        self._flyout.show_at(x, y)
 
     # --------------------------------------------------------------- sidebar
     def _build_nav(self):

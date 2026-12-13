@@ -1,9 +1,9 @@
 """MButton - MD3 button (filled / tonal / outlined / text).
 
-Filled and tonal buttons are the "medium" size: 56dp tall, fully rounded,
-label-large. They sit at elevation level 0 and lift to level 1 on hover.
-Outlined and text buttons stay 40dp and flat. Pass height=40 to a filled or
-tonal button for the small 40dp variant.
+All standard MD3 buttons are 40dp tall (Material 3 button spec,
+Compose M3 ButtonDefaults.MinHeight = 40.dp), fully rounded.
+Filled and tonal sit at elevation level 0 and lift to level 1 on
+hover; outlined and text stay flat. Pass height= to override.
 """
 from .._utils import round_rect, hx, tohex
 from ..motion import Tween, DURATION, EASE, rgb_lerp
@@ -26,7 +26,7 @@ class MButton(MW):
         self.focus = False
         self._tw = Tween(self)
         if height is None:
-            height = 56 if variant in ("filled", "tonal") else 40
+            height = 40
         pad = 1 if variant in ("filled", "tonal") else (2 if variant == "elevated" else 0)
         rest = 1 if variant == "elevated" else 0
         super().__init__(master, theme, width, height, elevation=rest, pad_level=pad, **kw)

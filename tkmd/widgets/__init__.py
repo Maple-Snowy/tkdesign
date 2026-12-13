@@ -18,7 +18,7 @@ from .topappbar import MTopAppBar
 from .tabs import MTabs
 from .segmented import MSegmentedButton
 from .slider import MSlider
-from .menu import MMenu
+from .menu import MMenu, MMenuFlyout
 from .dialog import MDialog
 from .navigationbar import MNavigationBar
 from .navrail import MNavigationRail

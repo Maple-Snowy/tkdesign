@@ -1,4 +1,4 @@
-"""Button - the WinUI 3 default, Standard and Translucent styles.
+"""Button - the WinUI 3 default, Standard, Translucent and Accent styles.
 
 Official geometry (WinUI 3 Button):
   * MinHeight 32, padding 11,5,11,6
@@ -9,7 +9,10 @@ Official geometry (WinUI 3 Button):
     SubtleFillColorTertiary pressed, no border
   * WinUI buttons do not cast a drop shadow (elevation 0) and do not lift:
     the hover effect is purely the fill change
+  * Accent style (AccentButtonStyle.xaml): AccentFillColorDefault fill with
+    TextOnAccentForeground, AccentControlElevationBorder 3px gradient border
 """
+
 import tkinter as tk
 
 from .. import tokens
@@ -46,6 +49,12 @@ class MButton(MW):
 
     # -- geometry / colour -----------------------------------------------------
     def _state_fill_role(self):
+        if self.variant == "accent":
+            if not self.enabled:
+                return "AccentFillColorDisabled"
+            if self._pressed:
+                return "AccentFillColorTertiary"
+            return "AccentFillColorSecondary" if self._hover else "AccentFillColorDefault"
         if not self.enabled:
             return tokens.STATE["disabled"]
         if self.variant == "transparent":
@@ -57,6 +66,10 @@ class MButton(MW):
                 else tokens.STATE["rest"])
 
     def _border_role(self):
+        if self.variant == "accent":
+            if not self.enabled or self._pressed:
+                return None
+            return "ControlStrokeColorOnAccentDefault"
         if not self.enabled:
             return "ControlStrokeColorDefault"
         if self.variant in ("transparent", "standard"):
@@ -64,6 +77,12 @@ class MButton(MW):
         return "ControlElevationBorder"
 
     def _text_color(self):
+        if self.variant == "accent":
+            if not self.enabled:
+                return "TextOnAccentFillColorDisabled"
+            if self._pressed:
+                return "TextOnAccentFillColorSecondary"
+            return "TextOnAccentFillColorPrimary"
         return "TextFillColorDisabled" if not self.enabled else "TextFillColorPrimary"
 
     # -- events ------------------------------------------------------------------
@@ -145,6 +164,12 @@ class MButton(MW):
                    fill="#%02x%02x%02x" % solid if a > 0.003 else None,
                    outline=theme.c(border) if border else None,
                    width=1, bg=bg_hex)
+        # accent style: official AccentControlElevationBorderBrush is a 3px
+        # vertical gradient; approximate it with the bottom edge in the
+        # Secondary stroke colour
+        if self.variant == "accent" and self.enabled and not self._pressed:
+            self.create_line(3, self.H - 1, self.W - 4, self.H - 1,
+                             fill=theme.c("ControlStrokeColorOnAccentSecondary"))
         f = tokens.font(self.theme, "body")
         self.create_text(self.W / 2.0, self.H / 2.0 + 0.5, text=self.text,
                          font=f, fill=theme.c(self._text_color()))

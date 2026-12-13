@@ -29,7 +29,7 @@ FONTS = {
 BUTTON_STYLE = {
     "standard": ("standard", "default"),
     "filled":   ("filled", "default"),
-    "tonal":    ("tonal", "default"),
+    "tonal":    ("tonal", "accent"),
     "outlined": ("outlined", "standard"),
     "text":     ("text", "transparent"),
     "elevated": ("elevated", "default"),
@@ -276,6 +276,9 @@ class MDKit(object):
         else:
             self.m.snackbar(self.theme, msg)
 
+    def menu_flyout(self, items, on_select=None, width=170):
+        return _KitFlyout("md", self.m.MMenuFlyout(self.theme, items, width=width), on_select)
+
     def _plain_label(self, c, x, y, text):
         return c.create_text(x, y, anchor="w", text=text,
                              font=self.font("body-medium"), fill=self.c("title"))
@@ -476,6 +479,19 @@ class FDKit(object):
         bar.place(x=app.container_w - 436, y=app.container_h - 56)
         bar.after(4000, lambda: bar.destroy() if bar.winfo_exists() else None)
 
+    def menu_flyout(self, items, on_select=None, width=170):
+        its = []
+        for i, it in enumerate(items):
+            its.append({"text": it, "icon": "",
+                        "on_click": (lambda i=i, it=it: on_select(i, it))
+                        if on_select else None})
+        import tkfd.elevation as f_elev
+        import tkfd.tokens as f_tok
+        pad = f_elev.pad_for(f_tok.ELEVATION["flyout"])
+        max_x = self.theme.root.winfo_screenwidth() - (width + 2 * pad) - 2
+        return _KitFlyout("fd", self.f.MenuFlyout(self.theme, its, width=width),
+                          on_select, max_x=max_x)
+
     def _plain_label(self, c, x, y, text):
         return c.create_text(x, y, anchor="w", text=text,
                              font=self.font("body-medium"), fill=self.c("title"))
@@ -490,11 +506,23 @@ class FDKit(object):
                           font=self.font("body-medium"), fill=self.c("title"))
             c.create_text(x + w / 2.0, y + h / 2.0 + 11, anchor="c",
                           text="pending in this engine",
-                          font=self.font("label-small"), fill=self.c("variant"))
+                          font=self._fit_font("pending in this engine", w),
+                          fill=self.c("variant"))
         else:
             c.create_text(x + w / 2.0, y + h / 2.0 + 1, anchor="c", text=name,
                           font=self.font("label-small"), fill=self.c("variant"))
         return None
+
+    def _fit_font(self, text, w):
+        import tkinter.font as tkfont
+        for alias in ("label-small", "body-small"):
+            f = self.font(alias)
+            try:
+                if tkfont.Font(font=f).measure(text) <= max(24, w - 8):
+                    return f
+            except Exception:
+                return f
+        return self.font("label-small")
 
 
 ENGINES = {"md": MDKit, "fd": FDKit}
@@ -509,3 +537,24 @@ def map_scheme(name, scheme):
     if scheme in cls.schemes:
         return scheme
     return "dark" if name == "fd" else "light"
+
+
+class _KitFlyout(object):
+    """Unified popup controller over MD MMenuFlyout / FD MenuFlyout."""
+
+    def __init__(self, kind, ctrl, on_select, max_x=None):
+        self._kind = kind
+        self._c = ctrl
+        self._on = on_select
+        self._max_x = max_x
+
+    def show_at(self, x, y):
+        if self._max_x is not None:
+            x = min(x, self._max_x)
+        if self._kind == "md":
+            self._c.show_at(x, y, self._on)
+        else:
+            self._c.show_at(x, y)
+
+    def hide(self):
+        self._c.hide()

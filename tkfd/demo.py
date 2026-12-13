@@ -90,7 +90,8 @@ def build_gallery(root, theme):
     MButton(row, theme, "Default", on_click=lambda: None).place(x=0, y=0)
     MButton(row, theme, "Standard", variant="standard").place(x=110, y=0)
     MButton(row, theme, "Translucent", variant="transparent").place(x=220, y=0)
-    MButton(row, theme, "Disabled", enabled=False).place(x=360, y=0)
+    MButton(row, theme, "Accent", variant="accent").place(x=330, y=0)
+    MButton(row, theme, "Disabled", enabled=False).place(x=430, y=0)
 
     row = _section(inner, theme, "ToggleSwitch", 56)
     MToggleSwitch(row, theme, "Notifications", value=True).place(x=0, y=0)

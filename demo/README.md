@@ -1,7 +1,7 @@
 # tkdesign studio
 
-A standard, self-contained, **multi-page interactive demo application** with a
-**manual engine switch** in the top bar:
+A standard, self-contained, **multi-page interactive demo application** with
+**dropdown menus** in the top bar to pick the engine and the colour scheme:
 
 - **MD** - [tkmd](https://github.com/Maple-Snowy/tkdesign) Material Design 3
 - **FD** - [tkfd](https://github.com/Maple-Snowy/tkdesign) Fluent Design (WinUI 3)

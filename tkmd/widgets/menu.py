@@ -72,3 +72,60 @@ class MMenu(MW):
                                       fill=bg, outline="")
             self.create_text(X(16), Y(y0 + ITEM_H / 2), anchor="w", text=it,
                              font=font("body-large", scale=s), fill=t.c("on_surface"))
+
+class MMenuFlyout(object):
+    """Popup controller: hosts an MMenu in a borderless Toplevel at screen
+    coordinates. Clicking an item or outside dismisses it."""
+
+    def __init__(self, theme, items, width=200):
+        self.theme = theme
+        self._win = None
+        self._menu = None
+        self._items = items
+        self._width = width
+        self._on_select = None
+
+    def show_at(self, x, y, on_select=None):
+        import tkinter as tk
+        self.hide()
+        self._on_select = on_select
+        root = self.theme.root
+        win = tk.Toplevel(root)
+        win.overrideredirect(True)
+        try:
+            win.attributes("-topmost", True)
+        except Exception:
+            pass
+        win.configure(bg=root.cget("bg"))
+        win.geometry("+%d+%d" % (x, y))
+        m = MMenu(win, self.theme, self._items, width=self._width,
+                  on_select=lambda i, v: (self.hide(), self._fire(i, v)))
+        m.pack()
+        m.play_open()
+        self._win = win
+        self._menu = m
+        win.bind("<FocusOut>", lambda e: self.hide())
+        root.bind("<Button-1>", self._outside, add="+")
+        win.lift()
+        win.focus_force()
+
+    def _fire(self, i, v):
+        if self._on_select:
+            self._on_select(i, v)
+
+    def _outside(self, e):
+        if self._win is not None and self._win.winfo_exists():
+            self.hide()
+
+    def hide(self):
+        try:
+            self.theme.root.unbind("<Button-1>", self._outside)
+        except Exception:
+            pass
+        if self._win is not None:
+            try:
+                self._win.destroy()
+            except Exception:
+                pass
+            self._win = None
+            self._menu = None

@@ -7,8 +7,8 @@ self-contained control set with no shared code between themes:
 
 | Package | Theme | Status |
 |---|---|---|
-| `tkmd/` | Material Design 3 (Google) | v0.5.0 - 31 components, spec-matched |
-| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.0 - 15 components, token-matched |
+| `tkmd/` | Material Design 3 (Google) | v0.5.1 - 31 components, spec-matched |
+| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.1 - 15 components, token-matched |
 | `demo/` | multi-page interactive demo app (MD3 + Fluent) | runs on `tkmd` + `tkfd` |
 
 The two theme packages intentionally share **no** components or internals: if a
@@ -91,9 +91,9 @@ Gallery: `python3 -m tkfd`.
 
 ## Demo app
 
-A multi-page, fully interactive application with a **manual engine switch**
-(Material / Fluent) in the top bar, plus live scheme switching and
-snackbar / dialog / menu feedback. The demo directory contains **no control
+A multi-page, fully interactive application with **dropdown menus** in the
+top bar for engine selection (Material / Fluent) and scheme selection, plus
+live re-theming and snackbar / dialog / menu feedback. The demo directory contains **no control
 code** - every widget is imported from `tkmd/` or `tkfd/` through a thin
 factory adapter (`demo/kit.py`); components that do not exist in the active
 engine render a dashed placeholder card, so all 10 pages keep a stable
