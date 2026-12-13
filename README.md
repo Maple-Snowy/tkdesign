@@ -8,7 +8,7 @@ self-contained control set with no shared code between themes:
 | Package | Theme | Status |
 |---|---|---|
 | `tkmd/` | Material Design 3 (Google) | v0.5.0 - 31 components, spec-matched |
-| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | planned - feasibility assessed |
+| `tkfd/` | Fluent Design / WinUI 3 (Microsoft) | v0.1.0 - 15 components, token-matched |
 | `demo/` | multi-page interactive demo app (MD3) | runs on `tkmd` |
 
 The two theme packages intentionally share **no** components or internals: if a
@@ -18,7 +18,7 @@ This keeps the themes free to diverge as their specs evolve.
 ```
 tkdesign/
 ├── tkmd/          Material Design 3 theme (tokens, motion, SDF raster, 31 widgets)
-├── tkfd/          (Fluent Design theme - coming)
+├── tkfd/          Fluent/WinUI 3 theme (tokens, motion, SDF raster, 15 widgets)
 ├── demo/          multi-page GUI demo app; imports tkmd, owns no control code
 │   └── main.py
 ├── tools/         smoke.py / winshot.py / bench.py
@@ -47,6 +47,39 @@ CustomTkinter, nothing to install.
 - **Motion** - real cubic-bezier solving, a tween engine, and ripple feedback.
 
 Spec conformance details: `SPEC.md`.
+
+## tkfd - Fluent Design (WinUI 3) for tkinter
+
+The WinUI 3 companion. Every token value, state colour, geometry and animation
+parameter is taken from the official framework theme resources
+(microsoft-ui-xaml, release/2.9cbs): 79 core colours in light and dark,
+`ControlCornerRadius 4` / `OverlayCornerRadius 8`, the 83 ms brush transition,
+133 ms standard motion on the WinUI easing curve, and the exact
+`DropShadowRecipe` (directional + ambient layers, light/dark opacities) used
+by every WinUI `DropShadowEffect`.
+
+- **15 components** - Button (default / standard / translucent), ToggleSwitch,
+  CheckBox, RadioButton, TextBox, Slider, Card, ProgressBar, ProgressRing,
+  MenuFlyout, ContentDialog, Tooltip, InfoBar.
+- **Official state behaviour** - 83 ms fill cross-fade, the inverted solid
+  press state of the selection boxes, the 20 px toggle-knob slide, the
+  2000 ms two-segment indeterminate progress cycle with the WinUI spline,
+  and the two-ring focus visual.
+- **Shadows in both schemes** - like WinUI, the dark scheme still casts
+  (with the higher 0.26 / 0.37 opacities).
+
+```python
+import tkinter as tk
+import tkfd
+
+root = tk.Tk()
+theme = tkfd.Theme(root)          # light | dark
+b = tkfd.MButton(root, theme, "Save")
+b.pack(padx=16, pady=16)
+root.mainloop()
+```
+
+Gallery: `python3 -m tkfd`.
 
 ## Requirements
 

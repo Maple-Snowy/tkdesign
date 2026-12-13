@@ -3,14 +3,14 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tkmd"
-version = "0.5.0"
-description = "Zero-dependency Material Design 3 theme and hand-drawn widgets for tkinter"
+name = "tkdesign"
+version = "0.6.0"
+description = "Zero-dependency design-system themes for tkinter: Material Design 3 (tkmd) and Fluent/WinUI 3 (tkfd)"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }
 authors = [{ name = "NyxFox" }]
-keywords = ["tkinter", "tk", "material", "material3", "md3", "material-you", "ui", "theme", "gui", "desktop"]
+keywords = ["tkinter", "tk", "material", "material3", "md3", "material-you", "fluent", "winui", "ui", "theme", "gui", "desktop"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -29,7 +29,8 @@ classifiers = [
 ]
 
 [tool.setuptools]
-packages = ["tkmd", "tkmd.widgets"]
+packages = ["tkmd", "tkmd.widgets", "tkfd", "tkfd.widgets"]
 
 [tool.setuptools.package-data]
 tkmd = ["py.typed"]
+tkfd = ["py.typed"]
