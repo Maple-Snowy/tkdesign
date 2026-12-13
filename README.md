@@ -34,11 +34,13 @@ CustomTkinter, nothing to install.
 
 ## Screenshots
 
-Rendered on a Windows runner by CI (`tools/winshot.py`, GDI capture, no Pillow):
+Rendered at 2x device scale (`set_scale(2)`), which is what keeps 20dp controls round.
+CI also renders the same page on a Windows runner through `tools/winshot.py`
+(GDI capture, no Pillow) - see `poc/windows/`.
 
 | light | dark | true black |
 |---|---|---|
-| ![light](poc/windows/demo_light.png) | ![dark](poc/windows/demo_dark.png) | ![black](poc/windows/demo_black.png) |
+| ![light](poc/demo_light.png) | ![dark](poc/demo_dark.png) | ![black](poc/demo_black.png) |
 
 ## Performance
 
