@@ -1,6 +1,6 @@
 # mdtkinter
 
-[![ci](https://github.com/NYSkyfox/mdtkinter/actions/workflows/ci.yml/badge.svg)](https://github.com/NYSkyfox/mdtkinter/actions/workflows/ci.yml)
+[![ci](https://github.com/Maple-Snowy/mdtkinter/actions/workflows/ci.yml/badge.svg)](https://github.com/Maple-Snowy/mdtkinter/actions/workflows/ci.yml)
 ![python](https://img.shields.io/badge/python-3.8%2B-3776ab)
 ![deps](https://img.shields.io/badge/dependencies-none-success)
 ![license](https://img.shields.io/badge/license-MIT-blue)
