@@ -117,10 +117,14 @@ def capture(root, canvas, width, height, path):
     sh = root.winfo_screenheight()
     win_w = max(320, min(width, sw - 16))
     win_h = max(240, min(CHUNK, sh - 120))
-    root.geometry("%dx%d+0+0" % (win_w, win_h))
+    # shrink the canvas first, then the window: otherwise pack keeps the window at
+    # the canvas request size and the extra area is grabbed as desktop background
     canvas.configure(width=win_w, height=win_h)
     root.update_idletasks()
+    root.geometry("%dx%d+0+0" % (win_w, win_h))
+    root.update_idletasks()
     root.update()
+    print("  window is %dx%d" % (root.winfo_width(), root.winfo_height()))
 
     kids = []
     for child in canvas.place_slaves():
@@ -147,6 +151,8 @@ def capture(root, canvas, width, height, path):
                 print("  grab failed at %d,%d" % (x0, y0))
                 return False
             gw, gh, rgb = shot
+            sig = sum(rgb[::2009]) % 100000
+            print("  tile %d,%d -> %dx%d sig=%d" % (x0, y0, gw, gh, sig))
             rows = min(gh, height - y0, win_h)
             cols = min(gw, width - x0, win_w)
             span = cols * 3
