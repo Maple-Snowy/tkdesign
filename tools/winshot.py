@@ -105,47 +105,55 @@ def client_grab(hwnd):
 
 
 def capture(root, canvas, width, height, path):
-    """Stitch the tall canvas out of screen-sized bands.
+    """Stitch the full canvas out of screen-sized tiles.
 
-    Child widgets are placed with place(), so they do not follow yview; each
-    band therefore shifts the placed children and the canvas items directly.
+    The demo is bigger than a CI desktop in both directions (1640x8532 at 2x vs
+    1024x768), and Windows clamps a window to the screen. The window is therefore
+    sized to the screen and treated as a viewport: for each tile the placed
+    children and the canvas items are shifted, the client area is grabbed, and the
+    pixels are copied into the output buffer at the tile origin.
     """
-    root.geometry("%dx%d+0+0" % (width, CHUNK))
-    canvas.configure(height=CHUNK)
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    win_w = max(320, min(width, sw - 16))
+    win_h = max(240, min(CHUNK, sh - 120))
+    root.geometry("%dx%d+0+0" % (win_w, win_h))
+    canvas.configure(width=win_w, height=win_h)
     root.update_idletasks()
     root.update()
+
     kids = []
-    for w in canvas.place_slaves():
-        info = w.place_info()
-        kids.append((w, int(float(info.get("y", 0)))))
+    for child in canvas.place_slaves():
+        info = child.place_info()
+        kids.append((child, int(float(info.get("x", 0))), int(float(info.get("y", 0)))))
+    print("  tiles: %dx%d of %dx%d (window %dx%d)" % (
+        (width + win_w - 1) // win_w, (height + win_h - 1) // win_h,
+        width, height, win_w, win_h))
+
     hwnd = root.winfo_id()
     big = bytearray(width * height * 3)
-    prev = 0
-    y = 0
-    while y < height:
-        if y != prev:
-            canvas.move("all", 0, prev - y)
-            for widget, oy in kids:
-                widget.place_configure(y=oy - y)
-            prev = y
+    cur_x = cur_y = 0
+    for y0 in range(0, height, win_h):
+        for x0 in range(0, width, win_w):
+            canvas.move("all", cur_x - x0, cur_y - y0)
+            for child, ox, oy in kids:
+                child.place_configure(x=ox - x0, y=oy - y0)
+            cur_x, cur_y = x0, y0
             for _ in range(2):
                 root.update()
-                time.sleep(0.02)
-        root.update()
-        shot = client_grab(hwnd)
-        if shot is None:
-            print("  grab failed at y=%d" % y)
-            return False
-        gw, gh, rgb = shot
-        rows = min(gh, height - y, CHUNK)
-        # copy row by row: a band can be narrower than the canvas (window borders,
-        # DPI rounding), and a raw slice assign would silently resize the buffer
-        span = min(gw, width) * 3
-        for r in range(rows):
-            src = r * gw * 3
-            dst = (y + r) * width * 3
-            big[dst:dst + span] = rgb[src:src + span]
-        y += rows
+                time.sleep(0.03)
+            shot = client_grab(hwnd)
+            if shot is None:
+                print("  grab failed at %d,%d" % (x0, y0))
+                return False
+            gw, gh, rgb = shot
+            rows = min(gh, height - y0, win_h)
+            cols = min(gw, width - x0, win_w)
+            span = cols * 3
+            for r in range(rows):
+                src = r * gw * 3
+                dst = ((y0 + r) * width + x0) * 3
+                big[dst:dst + span] = rgb[src:src + span]
     if len(big) != width * height * 3:
         print("  buffer size mismatch")
         return False
