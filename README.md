@@ -115,13 +115,19 @@ There is also a single-canvas library gallery: `python3 -m tkmd`.
 
 ## Screenshots
 
-Rendered at 2x device scale (`set_scale(2)`), which is what keeps 20dp controls round.
-CI also renders the same page on a Windows runner through `tools/winshot.py`
-(GDI capture, no Pillow) - see `poc/windows/`.
+The multi-page demo app (`demo/main.py`) - top row: Material Design 3
+(tkmd), bottom row: Fluent / WinUI 3 (tkfd) - captured headlessly with
+`xvfb-run -a` + ImageMagick `import`:
 
-| light | dark | true black |
+```sh
+xvfb-run -a -s "-screen 0 1140x760x24" python demo/main.py --engine md
+xvfb-run -a -s "-screen 0 1140x760x24" python demo/main.py --engine fd --mode dark
+```
+
+| | light | dark |
 |---|---|---|
-| ![light](poc/demo_light.png) | ![dark](poc/demo_dark.png) | ![black](poc/demo_black.png) |
+| Material Design 3 (tkmd) | ![md light](demo/preview/md_light.png) | ![md dark](demo/preview/md_dark.png) |
+| Fluent / WinUI 3 (tkfd) | ![fd light](demo/preview/fd_light.png) | ![fd dark](demo/preview/fd_dark.png) |
 
 ## Performance
 
